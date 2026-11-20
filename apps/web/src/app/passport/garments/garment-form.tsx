@@ -21,10 +21,13 @@ const ZONE_OPTIONS = FIT_ZONE_CHOICES.map((z) => ({ ...z, swatch: FIT_ZONES[z.va
 export function GarmentForm({ initial }: { initial: Record<string, string> }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveReference, null);
   const values = state?.values ?? initial;
+  // React resets a form after its action, and a <select> goes back to the value it was
+  // first rendered with. Keying the form on what was submitted remounts it with those values.
+  const formKey = state ? JSON.stringify(state.values) : "initial";
   const errors = state?.errors ?? {};
 
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form key={formKey} action={formAction} className="flex flex-col gap-4" noValidate>
       {values.id && <input type="hidden" name="id" value={values.id} />}
       <FormError message={errors.form} />
 

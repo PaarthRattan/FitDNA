@@ -27,6 +27,7 @@ export default async function NewListingPage({ searchParams }: { searchParams: S
   const params = await searchParams;
   const importId = first(params.import);
   const rejected = REJECTED_IMPORTS.find((r) => r === first(params.rejected));
+  const startUrl = first(params.url)?.slice(0, 2000);
   await requireUser(importId ? `/listings/new?import=${encodeURIComponent(importId)}` : "/listings/new");
 
   if (importId) {
@@ -53,7 +54,7 @@ export default async function NewListingPage({ searchParams }: { searchParams: S
           seller&apos;s measurements, you check them, and you see how it should fit you. For shops that sell it in several
           sizes, it finds your likely size and whether it&apos;s in stock.
         </p>
-        <ImportForm />
+        <ImportForm defaultUrl={startUrl} />
         <p className="text-xs text-[#333] leading-[1.4]">
           We fetch the page with Firecrawl, our page-reading service, and keep the listing&apos;s details, not the page
           itself. If our own rules can&apos;t find every measurement, the listing&apos;s text (with names and contact

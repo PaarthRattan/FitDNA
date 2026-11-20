@@ -78,11 +78,14 @@ export interface ListingSummary {
   outcome: FitZone | null;
   /** Retail products only. */
   retail: RetailSummary | null;
+  /** The size the user is watching for a restock (saved retail items), and whether it was in stock at the last check. */
+  watch: { size: string; inStock: boolean | null } | null;
 }
 
 interface UserState {
   overrides: Map<string, OverrideRow>;
   saved: Map<string, string>;
+  watching: Map<string, { size: string; inStock: boolean | null }>;
   purchased: Map<string, { at: string; id: string; outcome: FitZone | null }>;
   context: FitContext;
   /** Which inputs a prediction used, by identity and edit time, never by value. */
@@ -92,16 +95,20 @@ interface UserState {
 async function loadUserState(supabase: Client, userId: string): Promise<UserState> {
   const [overrides, saved, purchases, body, references] = await Promise.all([
     supabase.from("listing_overrides").select("*").eq("user_id", userId),
-    supabase.from("saved_listings").select("listing_id, created_at").eq("user_id", userId),
+    supabase.from("saved_listings").select("listing_id, created_at, watch_size, watch_in_stock").eq("user_id", userId),
     supabase.from("purchases").select("id, listing_id, purchased_at, fit_feedback (overall)").eq("user_id", userId),
     supabase.from("body_measurements").select("name, value_cm, confidence, updated_at").eq("user_id", userId),
     supabase.from("reference_garments").select("*").eq("user_id", userId).order("created_at"),
   ]);
   const bodyRows = check(body, "body measurements");
   const referenceRows = check(references, "reference garments");
+  const savedRows = check(saved, "saved listings");
   return {
     overrides: new Map(check(overrides, "your corrections").map((o) => [o.listing_id, o])),
-    saved: new Map(check(saved, "saved listings").map((s) => [s.listing_id, s.created_at])),
+    saved: new Map(savedRows.map((s) => [s.listing_id, s.created_at])),
+    watching: new Map(
+      savedRows.flatMap((s) => (s.watch_size ? [[s.listing_id, { size: s.watch_size, inStock: s.watch_in_stock }] as const] : [])),
+    ),
     purchased: new Map(
       check(purchases, "purchases").flatMap((p) =>
         p.listing_id
@@ -162,6 +169,7 @@ function summarise(row: ListingRow, user: UserState | null): ListingSummary {
     purchaseId: user?.purchased.get(row.id)?.id ?? null,
     outcome: user?.purchased.get(row.id)?.outcome ?? null,
     retail,
+    watch: user?.watching.get(row.id) ?? null,
   };
 }
 
@@ -213,6 +221,21 @@ export async function loadSearchListings(): Promise<SearchListings> {
     .sort(byScore);
   if (mine.length > 0) return { configured: true, signedIn: true, listings: mine, showingDemo: false };
   return { configured: true, signedIn: true, listings: (await demo()).map((r) => summarise(r, state)).sort(byScore), showingDemo: true };
+}
+
+/**
+ * Everything the user has imported (pasted, read by the extension, or read in full by a
+ * saved search), with predictions, plus the fit context for estimating search results
+ * that haven't been read. For /recommended.
+ */
+export async function loadUserListings(): Promise<{ listings: ListingSummary[]; context: FitContext }> {
+  const { user, supabase } = await signedIn("/recommended");
+  const [ids, state] = await Promise.all([importedIds(supabase, user.id), loadUserState(supabase, user.id)]);
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const listings = (await listingsByIds(supabase, ids))
+    .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+    .map((r) => summarise(r, state));
+  return { listings, context: state.context };
 }
 
 /** Saved listings, most recently saved first. */

@@ -311,14 +311,14 @@ isOneToOne: false
                   ]
                 },"saved_searches": {
                   Row: {
-                    "blocked_until": string | null,"category": string | null,"claimed_until": string | null,"created_at": string,"domain": string,"enabled": boolean,"fail_count": number,"id": string,"interval_hours": number,"last_result_count": number | null,"last_run_at": string | null,"last_status": string | null,"marketplace": string,"max_price": number | null,"query": string,"size_labels": (string)[],"updated_at": string,"user_id": string
+                    "blocked_until": string | null,"category": string | null,"claimed_until": string | null,"created_at": string,"department": string | null,"domain": string,"enabled": boolean,"fail_count": number,"id": string,"interval_hours": number,"last_result_count": number | null,"last_run_at": string | null,"last_status": string | null,"marketplace": string,"max_price": number | null,"query": string,"size_labels": (string)[],"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "blocked_until"?: string | null,"category"?: string | null,"claimed_until"?: string | null,"created_at"?: string,"domain": string,"enabled"?: boolean,"fail_count"?: number,"id"?: string,"interval_hours"?: number,"last_result_count"?: number | null,"last_run_at"?: string | null,"last_status"?: string | null,"marketplace": string,"max_price"?: number | null,"query": string,"size_labels"?: (string)[],"updated_at"?: string,"user_id": string
+                    "blocked_until"?: string | null,"category"?: string | null,"claimed_until"?: string | null,"created_at"?: string,"department"?: string | null,"domain": string,"enabled"?: boolean,"fail_count"?: number,"id"?: string,"interval_hours"?: number,"last_result_count"?: number | null,"last_run_at"?: string | null,"last_status"?: string | null,"marketplace": string,"max_price"?: number | null,"query": string,"size_labels"?: (string)[],"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "blocked_until"?: string | null,"category"?: string | null,"claimed_until"?: string | null,"created_at"?: string,"domain"?: string,"enabled"?: boolean,"fail_count"?: number,"id"?: string,"interval_hours"?: number,"last_result_count"?: number | null,"last_run_at"?: string | null,"last_status"?: string | null,"marketplace"?: string,"max_price"?: number | null,"query"?: string,"size_labels"?: (string)[],"updated_at"?: string,"user_id"?: string
+                    "blocked_until"?: string | null,"category"?: string | null,"claimed_until"?: string | null,"created_at"?: string,"department"?: string | null,"domain"?: string,"enabled"?: boolean,"fail_count"?: number,"id"?: string,"interval_hours"?: number,"last_result_count"?: number | null,"last_run_at"?: string | null,"last_status"?: string | null,"marketplace"?: string,"max_price"?: number | null,"query"?: string,"size_labels"?: (string)[],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -414,6 +414,7 @@ isOneToOne: true
 "category": string | null,
 "claimed_until": string | null,
 "created_at": string,
+"department": string | null,
 "domain": string,
 "enabled": boolean,
 "fail_count": number,
@@ -442,6 +443,9 @@ isOneToOne: true
 { Args: Record<PropertyKey, never>; Returns: {
               "ai_runs_deleted": number,"listings_deleted": number,"notifications_deleted": number,"page_reads_deleted": number,"scans_deleted": number,"scrape_runs_deleted": number,"search_results_deleted": number
             }[]
+                           },
+"scrape_credits_since":
+{ Args: { "p_since": string }; Returns: number
                            }
           }
           Enums: {

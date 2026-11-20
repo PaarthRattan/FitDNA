@@ -44,7 +44,7 @@ import { marketplaceKind, type Marketplace } from "./url";
  * next night (REJECTED_RETENTION_HOURS).
  */
 
-type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
+export type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
 const HOUR_MS = 3600 * 1000;
 
@@ -105,15 +105,56 @@ async function finish(admin: Admin, importId: string, error: ImportError | null)
   if (dbError) console.error("Listing import: couldn't record the outcome", importId, dbError.message);
 }
 
-export async function runImport(importId: string): Promise<void> {
+/**
+ * Runs one import and returns the Firecrawl credits it used (0 when the listing was
+ * read recently enough to reuse). `kind` is how the ledger records the scrape: a pasted
+ * link, or a scheduled search reading a hit in full.
+ */
+export async function runImport(importId: string, kind: ScrapeKind = "import"): Promise<number> {
   const admin = createAdminClient();
-  if (!admin) return;
+  if (!admin) return 0;
+  const used = { credits: 0 };
   try {
-    await importListing(admin, importId);
+    await importListing(admin, importId, kind, used);
   } catch (error) {
     console.error("Listing import failed", importId, error instanceof Error ? error.message : error);
     await finish(admin, importId, "failed");
   }
+  return used.credits;
+}
+
+/**
+ * Imports a listing for a user without their session, for a scheduled saved search:
+ * creates the shared listing row if needed and the user's import (`origin`), unless
+ * they already have one that worked, then reads the page. Returns the listing, whether
+ * the read worked, and the credits it used.
+ */
+export async function importForUser(
+  admin: Admin,
+  userId: string,
+  marketplace: Marketplace,
+  canonicalUrl: string,
+  origin: "search" | "extension",
+): Promise<{ listingId: string | null; ok: boolean; credits: number }> {
+  const created = await admin.from("listings").upsert({ marketplace, canonical_url: canonicalUrl }, { onConflict: "canonical_url", ignoreDuplicates: true });
+  const listing = created.error ? null : (await admin.from("listings").select("id").eq("canonical_url", canonicalUrl).single()).data;
+  if (!listing) return { listingId: null, ok: false, credits: 0 };
+
+  const { data: previous } = await admin
+    .from("listing_imports")
+    .select("id, status")
+    .eq("user_id", userId)
+    .eq("listing_id", listing.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (previous?.status === "done") return { listingId: listing.id, ok: true, credits: 0 };
+
+  const job = await admin.from("listing_imports").insert({ user_id: userId, listing_id: listing.id, origin }).select("id").single();
+  if (job.error) return { listingId: listing.id, ok: false, credits: 0 };
+  const credits = await runImport(job.data.id, "listing");
+  const { data: outcome } = await admin.from("listing_imports").select("status").eq("id", job.data.id).single();
+  return { listingId: listing.id, ok: outcome?.status === "done", credits };
 }
 
 /**
@@ -191,7 +232,7 @@ async function reject(admin: Admin, importId: string, listingId: string, why: "n
   await finish(admin, importId, why);
 }
 
-async function importListing(admin: Admin, importId: string) {
+async function importListing(admin: Admin, importId: string, kind: ScrapeKind, used: { credits: number }) {
   const started = Date.now();
   const { data: job, error } = await admin
     .from("listing_imports")
@@ -206,7 +247,8 @@ async function importListing(admin: Admin, importId: string) {
   if (isFresh(listing.fetched_at)) return finish(admin, importId, null);
 
   await admin.from("listing_imports").update({ status: "fetching" }).eq("id", importId);
-  const page = await scrapeAndRecord(admin, "import", marketplace, listing.canonical_url, listingScrapeOptions(marketplace));
+  const page = await scrapeAndRecord(admin, kind, marketplace, listing.canonical_url, listingScrapeOptions(marketplace));
+  used.credits += page.credits;
   if (!page.ok) return finish(admin, importId, page.error);
 
   const reading = readListingPage({

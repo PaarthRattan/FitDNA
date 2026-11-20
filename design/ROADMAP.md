@@ -6,7 +6,8 @@ Scope v1: **tops + jackets** (chest / shoulder / length / sleeve).
 
 ## Stack
 - Web: Next.js + React + TS + Tailwind + shadcn/ui · 3D: React Three Fiber
-- Extension: Plasmo (MV3) — reads the page the user is on; eBay Browse API; affiliate feeds later
+- Extension: WXT (MV3; Plasmo has had no release since about 2025-09) — reads the page the user is on and shows the fit; affiliate feeds later
+- Scheduled scraping (built 2026-11, off by default): saved searches on Grailed, eBay, SSENSE and END. and restock checks, run hourly through Firecrawl with a monthly credit budget. Retailers (SSENSE, END.) should move to affiliate product feeds (SSENSE gives affiliates its catalog; END.'s program is on Impact) once accepted
 - Backend: FastAPI + Python, Celery + Redis · DB: Supabase Postgres + pgvector · files: R2/S3
 - Body: self-built photo scan in `services/scan`: SAM 3D Body (SAM License) → MHR body model (Apache 2.0), two-view refinement, tape-style measurements, ANSUR II statistics as prior and fallback. Meshcapade shut down its platform on 2026-04-18; Bodygram keeps photos up to 30 days. Nothing touches SMPL/SMPL-X (non-commercial).
 - Scan guidance: MediaPipe Pose (on-device) · Garment analysis: SAM 2 + OCR + CLIP/SigLIP
@@ -52,6 +53,7 @@ Scope v1: **tops + jackets** (chest / shoulder / length / sleeve).
 - Geo-gate Illinois (fails closed on unknown regions). Since the 2024 BIPA amendment a consent route is possible, but the gate stays the simpler choice
 - Confirm the ANSUR II licence before real users see statistics-based numbers
 - Quebec privacy lawyer review before public launch
+- Terms-of-service review of Grailed, eBay, SSENSE and END. before `SCHEDULED_SCRAPING_ENABLED=true` for real users (it fetches their search pages automatically), and before reading pages through the extension
 
 ## To validate next
 - Concierge/fake-door test: will people do the 10-min setup?

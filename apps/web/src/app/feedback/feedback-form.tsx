@@ -19,9 +19,12 @@ const KEPT_OPTIONS = [
 export function FeedbackForm({ initial }: { initial: Record<string, string> }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveFeedback, null);
   const values = state?.values ?? initial;
+  // React resets a form after its action, and a <select> goes back to the value it was
+  // first rendered with. Keying the form on what was submitted remounts it with those values.
+  const formKey = state ? JSON.stringify(state.values) : "initial";
   const errors = state?.errors ?? {};
   return (
-    <form action={formAction} className="flex flex-col gap-4" noValidate>
+    <form key={formKey} action={formAction} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="id" value={values.id} />
       <FormError message={errors.form} />
       <ChoiceGroup name="overall" legend="How does it fit overall?" required options={ZONE_OPTIONS} defaultValue={values.overall} error={errors.overall} />
