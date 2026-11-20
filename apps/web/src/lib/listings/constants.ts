@@ -36,3 +36,12 @@ export const LISTING_MAX_PHOTOS = 8;
 
 /** Page text beyond this is ignored: listing details are near the top. */
 export const MAX_PAGE_CHARS = 200_000;
+
+/**
+ * Raw HTML beyond this is ignored. It's only searched for JSON-LD and a size picker,
+ * which shops put in the first megabyte or so (product pages measured 0.4–0.8 MB).
+ */
+export const MAX_RAW_HTML_CHARS = 2_000_000;
+
+/** The shopper's country, for shops that pick the store and currency by location (END.). */
+export const DEFAULT_SCRAPE_COUNTRY = "CA";

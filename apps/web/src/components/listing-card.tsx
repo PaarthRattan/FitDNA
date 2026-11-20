@@ -3,7 +3,6 @@ import { SITE } from "@/lib/data";
 import type { ListingSummary } from "@/lib/db/listings";
 import { FIT_ZONES } from "@/lib/fit-zones";
 import { GAP_MESSAGES, basisNote, formatPrice, listingChips } from "@/lib/listings/labels";
-import { marketplaceLabel } from "@/lib/listings/url";
 
 /** Marketplace listing: photo notched left, verdict in the zone tint, seal and actions on the right. */
 export function ListingCard({ listing: l, best = false }: { listing: ListingSummary; best?: boolean }) {
@@ -11,7 +10,7 @@ export function ListingCard({ listing: l, best = false }: { listing: ListingSumm
   const tint = prediction?.overall ? FIT_ZONES[prediction.overall].bg : "bg-canvas";
   const score = l.fit?.score?.score ?? null;
   const gap = l.fit ? l.fit.gap : "signed_out";
-  const title = l.effective.title ?? `Untitled ${marketplaceLabel(l.marketplace)} listing`;
+  const title = l.effective.title ?? `Untitled ${l.siteLabel} listing`;
 
   const actions = (
     <>
@@ -29,7 +28,7 @@ export function ListingCard({ listing: l, best = false }: { listing: ListingSumm
   return (
     <Card>
       <CardTitleBar className="items-center">
-        <span className="font-ui font-bold text-sm">{marketplaceLabel(l.marketplace).toUpperCase()}</span>
+        <span className="font-ui font-bold text-sm">{l.siteLabel.toUpperCase()}</span>
         {SITE.showStickers && best && (
           <Sticker rotate={-4} className="self-center">
             BEST FIT!
@@ -48,7 +47,7 @@ export function ListingCard({ listing: l, best = false }: { listing: ListingSumm
         ) : (
           <b>{gap ? GAP_MESSAGES[gap] : null}</b>
         )}
-        <ChipRow chips={listingChips(l.effective, { sellerRating: l.sellerRating, isDemo: l.isDemo })} className="mt-2" />
+        <ChipRow chips={listingChips(l.effective, { sellerRating: l.sellerRating, isDemo: l.isDemo, retail: l.retail })} className="mt-2" />
 
         {/* Seal and actions inline below lg; on wide screens, centred in this body (not the whole card, so they never cover the title bar) */}
         <div className="flex items-center gap-4 mt-3 lg:hidden">

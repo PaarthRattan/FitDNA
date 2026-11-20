@@ -5,7 +5,6 @@ import { SITE } from "@/lib/data";
 import { loadRecentPredictions, type ListingSummary } from "@/lib/db/listings";
 import { loadPassport } from "@/lib/db/passport";
 import { FIT_ZONES } from "@/lib/fit-zones";
-import { marketplaceLabel } from "@/lib/listings/url";
 import { asZone, categoryLabel, measurementChips, type ReferenceRow } from "@/lib/passport/mappers";
 
 export default async function WardrobePage() {
@@ -127,7 +126,7 @@ function RecentPredictions({ listings }: { listings: ListingSummary[] }) {
               <tr key={l.id}>
                 <td className={TD}>
                   <Link href={`/search/${l.id}`} className="text-ink hover:text-primary">
-                    {l.effective.title ?? `${marketplaceLabel(l.marketplace)} listing`}
+                    {l.effective.title ?? `${l.siteLabel} listing`}
                   </Link>
                 </td>
                 <td className={TD}>

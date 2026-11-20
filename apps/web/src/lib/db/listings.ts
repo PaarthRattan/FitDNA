@@ -16,7 +16,10 @@ import {
   type FitContext,
   type ListingFit,
 } from "@/lib/listings/fit";
+import { readStoredGuide, recommendRetailSize, type RetailRecommendation } from "@/lib/listings/retail";
+import { readStoredSizes, type RetailSize } from "@/lib/listings/sizes";
 import { importState, type ImportState } from "@/lib/listings/status";
+import { isRetail, marketplaceLabel } from "@/lib/listings/url";
 import { toBodyMeasurements, toReferenceGarment } from "@/lib/passport/mappers";
 import { isUuid } from "@/lib/passport/parse";
 import { createClient } from "@/lib/supabase/server";
@@ -36,7 +39,18 @@ type Client = SupabaseClient<Database>;
 type OverrideRow = Database["public"]["Tables"]["listing_overrides"]["Row"];
 
 const LISTING_COLUMNS =
-  "id, marketplace, canonical_url, title, price, currency, size_label, condition, seller_rating, image_urls, is_demo, fetched_at, created_at, listing_extractions (source, fields)" as const;
+  "id, marketplace, canonical_url, title, price, currency, size_label, condition, seller_rating, image_urls, is_demo, fetched_at, created_at, site, sizes, sizes_checked_at, size_guide, listing_extractions (source, fields)" as const;
+
+/** A retail product (SSENSE, END.): its sizes with stock, and the size likely to be the user's. */
+export interface RetailSummary {
+  sizes: RetailSize[];
+  /** When stock was last read. */
+  checkedAt: string | null;
+  /** The page had the brand's body size guide. */
+  hasGuide: boolean;
+  /** Null when signed out, or when there's nothing to go on (no chest measurement, no category). */
+  recommendation: RetailRecommendation | null;
+}
 
 /** The most recent imports a list shows. */
 const MAX_LISTINGS = 200;
@@ -44,6 +58,8 @@ const MAX_LISTINGS = 200;
 export interface ListingSummary {
   id: string;
   marketplace: string;
+  /** The site's name for display: "Grailed", or another shop's address ("uniqlo.com"). */
+  siteLabel: string;
   /** The listing on its marketplace; null for demo listings. */
   url: string | null;
   price: number | null;
@@ -60,6 +76,8 @@ export interface ListingSummary {
   /** The user's purchase of it, and how they said it fit (M7), when they did. */
   purchaseId: string | null;
   outcome: FitZone | null;
+  /** Retail products only. */
+  retail: RetailSummary | null;
 }
 
 interface UserState {
@@ -105,11 +123,32 @@ function selectListings(supabase: Client) {
   return supabase.from("listings").select(LISTING_COLUMNS);
 }
 
+/**
+ * A retail product has no size of its own, so its likely size for this user stands in
+ * for one: the prediction is then for that size, from typical measurements, and is
+ * labelled as an estimate (`effective.estimated`). A size the user typed wins. Other
+ * shops count as retail when their page was read as one (it listed sizes).
+ */
+function retailView(row: ListingRow, override: OverrideRow | null, user: UserState | null) {
+  let effective = effectiveListing(row, row.listing_extractions, override);
+  if (!isRetail(row.marketplace) && !(row.marketplace === "other" && row.sizes !== null)) return { effective, retail: null };
+  const sizes = readStoredSizes(row.sizes);
+  const guide = readStoredGuide(row.size_guide);
+  const recommendation = user
+    ? recommendRetailSize({ category: effective.category, stretch: effective.stretch, sizes, guide, context: user.context })
+    : null;
+  if (recommendation && !override?.size_label) {
+    effective = effectiveListing({ ...row, size_label: recommendation.label }, row.listing_extractions, override);
+  }
+  return { effective, retail: { sizes, checkedAt: row.sizes_checked_at, hasGuide: guide !== null, recommendation } };
+}
+
 function summarise(row: ListingRow, user: UserState | null): ListingSummary {
-  const effective = effectiveListing(row, row.listing_extractions, user?.overrides.get(row.id) ?? null);
+  const { effective, retail } = retailView(row, user?.overrides.get(row.id) ?? null, user);
   return {
     id: row.id,
     marketplace: row.marketplace,
+    siteLabel: marketplaceLabel(row.marketplace, row.site),
     url: row.is_demo ? null : row.canonical_url,
     price: row.price,
     currency: row.currency,
@@ -122,6 +161,7 @@ function summarise(row: ListingRow, user: UserState | null): ListingSummary {
     purchased: user?.purchased.has(row.id) ?? false,
     purchaseId: user?.purchased.get(row.id)?.id ?? null,
     outcome: user?.purchased.get(row.id)?.outcome ?? null,
+    retail,
   };
 }
 
@@ -267,18 +307,22 @@ export const loadListing = cache(async (id: string): Promise<ListingDetail | nul
   };
 });
 
-/** Where one of the user's imports stands, or null if it isn't theirs. */
-export async function loadImport(id: string): Promise<ImportState | null> {
+/**
+ * Where one of the user's imports stands, or null if it isn't theirs. `retail` says the
+ * listing is a shop's product, which has no seller measurements to confirm.
+ */
+export async function loadImport(id: string): Promise<(ImportState & { retail: boolean }) | null> {
   const { user, supabase } = await signedIn("/listings/new");
   if (!isUuid(id)) return null;
   const row = check(
     await supabase
       .from("listing_imports")
-      .select("listing_id, status, error_code, updated_at")
+      .select("listing_id, status, error_code, updated_at, listings (marketplace, sizes)")
       .eq("id", id)
       .eq("user_id", user.id)
       .limit(1),
     "the import",
   )[0];
-  return row ? importState(row) : null;
+  const retail = isRetail(row?.listings?.marketplace ?? "") || (row?.listings?.marketplace === "other" && row.listings.sizes !== null);
+  return row ? { ...importState(row), retail } : null;
 }

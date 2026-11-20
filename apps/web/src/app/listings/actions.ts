@@ -59,6 +59,7 @@ export async function startImport(_prev: FormState, formData: FormData): Promise
     .from("listing_imports")
     .select("id", { count: "exact", head: true })
     .eq("user_id", user.id)
+    .eq("origin", "paste")
     .gte("created_at", new Date(Date.now() - DAY_MS).toISOString());
   if (recent.error) return { errors: { form: START_FAILED }, values };
   if ((recent.count ?? 0) >= IMPORT_DAILY_CAP) {
@@ -70,7 +71,10 @@ export async function startImport(_prev: FormState, formData: FormData): Promise
 
   const created = await admin
     .from("listings")
-    .upsert({ marketplace: parsed.marketplace, canonical_url: parsed.canonicalUrl }, { onConflict: "canonical_url", ignoreDuplicates: true });
+    .upsert(
+      { marketplace: parsed.marketplace, canonical_url: parsed.canonicalUrl, site: parsed.site ?? null },
+      { onConflict: "canonical_url", ignoreDuplicates: true },
+    );
   const listing = created.error
     ? created
     : await admin.from("listings").select("id").eq("canonical_url", parsed.canonicalUrl).single();
@@ -189,6 +193,7 @@ export async function markBought(formData: FormData) {
       user_id: user.id,
       listing_id: id,
       marketplace: summary.marketplace,
+      site: summary.marketplace === "other" ? summary.siteLabel : null,
       listing_title: summary.effective.title,
       listing_url: summary.url,
       category,

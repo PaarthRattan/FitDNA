@@ -18,7 +18,7 @@ import {
   TD_BOLD,
   TH,
 } from "@/components/ui";
-import { loadListing } from "@/lib/db/listings";
+import { loadListing, type RetailSummary } from "@/lib/db/listings";
 import { FIT_ZONES, FIT_ZONE_ORDER } from "@/lib/fit-zones";
 import { FIT_PARTS } from "@/lib/fit/constants";
 import { formatCm } from "@/lib/fit/templates";
@@ -34,7 +34,6 @@ import {
   gapHref,
   listingChips,
 } from "@/lib/listings/labels";
-import { marketplaceLabel } from "@/lib/listings/url";
 import { markBought, saveListing, undoBought, unsaveListing } from "../../listings/actions";
 
 type Params = Promise<{ id: string }>;
@@ -48,9 +47,63 @@ const SAVED: Record<string, string> = {
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
+const STOCK_TEXT = { true: "in stock", false: "sold out", unknown: "stock not known" } as const;
+const stockText = (inStock: boolean | null) => STOCK_TEXT[inStock === null ? "unknown" : inStock ? "true" : "false"];
+
+function retailBasis(retail: RetailSummary): string {
+  if (retail.recommendation?.basis === "size_guide") return "From the brand's size guide and your chest measurement";
+  if (retail.recommendation) return "Estimated from typical measurements for each size";
+  return retail.hasGuide ? "The brand's size guide needs your chest measurement" : "Estimated from typical measurements for each size";
+}
+
+const formatDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { month: "long", day: "numeric" });
+
+/** A shop's product: the user's likely size, and every size with its stock. */
+function RetailSizes({ retail, signedIn }: { retail: RetailSummary; signedIn: boolean }) {
+  const rec = retail.recommendation;
+  return (
+    <Card>
+      <CardTitleBar>
+        <CardTitle>YOUR SIZE</CardTitle>
+        <CardSub>{retailBasis(retail)}</CardSub>
+      </CardTitleBar>
+      <div className="px-4 py-3 font-body text-sm leading-[1.45] flex flex-col gap-2.5 items-start">
+        {rec ? (
+          <p>
+            <b>Likely size: {rec.label}</b> · {stockText(rec.inStock)}
+          </p>
+        ) : signedIn ? (
+          <>
+            <p>Add your chest measurement, or a reference top, to your Fit Passport to see your likely size.</p>
+            <Button size="sm" href="/passport/measure">
+              Add measurements
+            </Button>
+          </>
+        ) : (
+          <p>Sign in to see your likely size.</p>
+        )}
+        {retail.sizes.length > 0 && (
+          <ul className="flex gap-1.5 flex-wrap" aria-label="Sizes and stock">
+            {retail.sizes.map((s) => (
+              <li
+                key={s.label}
+                className={`border border-ink font-ui font-bold text-[11px] px-2 py-[3px] whitespace-nowrap ${s.inStock ? "bg-canvas" : "bg-tint-steel text-[#555]"}`}
+              >
+                {s.label}
+                {!s.inStock && " — sold out"}
+              </li>
+            ))}
+          </ul>
+        )}
+        {retail.checkedAt && <p className="text-xs text-[#333]">Stock as of {formatDay(retail.checkedAt)}.</p>}
+      </div>
+    </Card>
+  );
+}
+
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const listing = await loadListing((await params).id);
-  return { title: listing ? `Fit map — ${marketplaceLabel(listing.summary.marketplace)}` : "Fit map" };
+  return { title: listing ? `Fit map — ${listing.summary.siteLabel}` : "Fit map" };
 }
 
 /** "−2 cm vs. grey zip-up", "+4 cm vs. a typical knit on you", or why there's no comparison. */
@@ -68,7 +121,7 @@ export default async function FitMapPage({ params, searchParams }: { params: Par
   if (!listing) notFound();
 
   const { summary: l, signedIn } = listing;
-  const site = marketplaceLabel(l.marketplace);
+  const site = l.siteLabel;
   const prediction = l.fit?.prediction ?? null;
   const score = l.fit?.score ?? null;
   const gap = signedIn ? l.fit?.gap ?? null : "signed_out";
@@ -129,9 +182,11 @@ export default async function FitMapPage({ params, searchParams }: { params: Par
                   </div>
                 )
               )}
-              <ChipRow chips={listingChips(l.effective, { sellerRating: l.sellerRating, isDemo: l.isDemo })} className="mt-2" />
+              <ChipRow chips={listingChips(l.effective, { sellerRating: l.sellerRating, isDemo: l.isDemo, retail: l.retail })} className="mt-2" />
             </div>
           </Card>
+
+          {l.retail && <RetailSizes retail={l.retail} signedIn={signedIn} />}
 
           {prediction && (
             <Card>
@@ -163,8 +218,17 @@ export default async function FitMapPage({ params, searchParams }: { params: Par
 
           <Card>
             <CardTitleBar>
-              <CardTitle>THE LISTING&apos;S MEASUREMENTS</CardTitle>
-              <CardSub>Laid flat; chest shown as given</CardSub>
+              {l.effective.estimated ? (
+                <>
+                  <CardTitle>TYPICAL MEASUREMENTS{l.effective.sizeLabel ? ` FOR SIZE ${l.effective.sizeLabel.toUpperCase()}` : ""}</CardTitle>
+                  <CardSub>Not this garment&apos;s own</CardSub>
+                </>
+              ) : (
+                <>
+                  <CardTitle>THE LISTING&apos;S MEASUREMENTS</CardTitle>
+                  <CardSub>Laid flat; chest shown as given</CardSub>
+                </>
+              )}
             </CardTitleBar>
             <div className="overflow-x-auto">
               <table className="border-collapse w-full">

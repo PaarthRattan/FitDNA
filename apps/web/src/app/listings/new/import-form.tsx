@@ -16,7 +16,7 @@ export function ImportForm() {
         label="Link to the listing"
         required
         placeholder="https://www.grailed.com/listings/…"
-        hint={`One listing at a time, from ${SUPPORTED_SITES}.`}
+        hint={`One product at a time, from any shop or resale site. Works best with ${SUPPORTED_SITES}`}
         defaultValue={state?.values.url}
         error={state?.errors.url}
       />

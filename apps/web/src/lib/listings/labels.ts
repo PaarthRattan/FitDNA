@@ -75,9 +75,26 @@ export function basisNote(effective: EffectiveListing): string {
 }
 
 /** Chips for a listing card: size, condition, where the measurements came from. */
-export function listingChips(effective: EffectiveListing, opts: { sellerRating: number | null; isDemo: boolean }): string[] {
+export function listingChips(
+  effective: EffectiveListing,
+  opts: {
+    sellerRating: number | null;
+    isDemo: boolean;
+    /** A shop's product: its size is the user's likely size, not the listing's own. */
+    retail?: { recommendation: { label: string; inStock: boolean | null } | null } | null;
+  },
+): string[] {
   const chips: string[] = [];
   if (opts.isDemo) chips.push("DEMO");
+  if (opts.retail) {
+    const rec = opts.retail.recommendation;
+    if (rec) chips.push(`LIKELY SIZE ${rec.label.toUpperCase()}`);
+    if (rec?.inStock === true) chips.push("IN STOCK");
+    if (rec?.inStock === false) chips.push("SOLD OUT IN YOUR SIZE");
+    if (effective.condition) chips.push(CONDITION_LABELS[effective.condition].toUpperCase());
+    if (effective.estimated) chips.push("ESTIMATED FROM SIZE");
+    return chips;
+  }
   if (effective.sizeLabel) chips.push(`SIZE ${effective.sizeLabel.toUpperCase()}`);
   if (effective.condition) chips.push(CONDITION_LABELS[effective.condition].toUpperCase());
   if (opts.sellerRating !== null) chips.push(`SELLER ${opts.sellerRating.toFixed(1)}★`);
