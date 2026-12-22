@@ -1,0 +1,31 @@
+/* The Dell '96 look of the site: square corners, hairlines, flat tints. */
+* { box-sizing: border-box; }
+body { width: 340px; margin: 0; background: #fff; color: #000; font: 14px/1.4 "Times New Roman", Times, serif; }
+header { background: #000; color: #fff; padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; }
+header b { font: 900 20px/1 "Arial Black", Arial, sans-serif; }
+header span { font: bold 12px Helvetica, Arial, sans-serif; text-transform: uppercase; color: #ff5a64; }
+p { margin: 0; }
+.message { padding: 16px 12px; }
+.title { padding: 8px 12px; border-bottom: 1px solid #000; overflow-wrap: anywhere; }
+.verdict { padding: 12px; border-bottom: 1px solid #000; }
+.zone { font: 900 24px/1 "Arial Black", Arial, sans-serif; margin-bottom: 6px; }
+.tight { background: #d77a7a; }
+.fitted { background: #e6915d; }
+.ideal { background: #c0d4a7; }
+.relaxed { background: #9ab6c8; }
+.oversized { background: #8c9ae0; }
+.numbers { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid #000; }
+.numbers div { padding: 8px 12px; }
+.numbers div + div { border-left: 1px solid #000; }
+.numbers b { display: block; font: 900 20px/1.1 "Arial Black", Arial, sans-serif; }
+.numbers span, th { font: bold 11px Helvetica, Arial, sans-serif; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 6px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid #000; }
+td { font-size: 13px; }
+td b { font: bold 11px Helvetica, Arial, sans-serif; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 12px 0; }
+.chips span { border: 1px solid #000; padding: 2px 6px; font: bold 10px Helvetica, Arial, sans-serif; }
+.actions { padding: 12px; }
+button { background: #000; color: #fff; border: 1px solid #000; border-radius: 0; padding: 9px 14px; font: bold 12px/1 Helvetica, Arial, sans-serif; text-transform: uppercase; cursor: pointer; }
+button:hover, button:focus-visible { background: #e91d2a; }
+.small { font-size: 12px; color: #333; padding: 0 12px 12px; }

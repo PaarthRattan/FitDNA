@@ -6,7 +6,7 @@ import { Button } from "@/components/ui";
 import { SUPPORTED_SITES } from "@/lib/listings/url";
 import { startImport, type FormState } from "../actions";
 
-export function ImportForm() {
+export function ImportForm({ url }: { url?: string }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(startImport, null);
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
@@ -17,7 +17,7 @@ export function ImportForm() {
         required
         placeholder="https://www.grailed.com/listings/…"
         hint={`One listing at a time, from ${SUPPORTED_SITES}.`}
-        defaultValue={state?.values.url}
+        defaultValue={state?.values.url ?? url}
         error={state?.errors.url}
       />
       <div>

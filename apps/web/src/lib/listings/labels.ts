@@ -1,5 +1,6 @@
 import type { Condition, ScoreKey } from "@/lib/fit/score";
-import type { FitPart, MeasurementSource } from "@/lib/fit/types";
+import { formatCm } from "@/lib/fit/templates";
+import type { FitPart, MeasurementSource, PartResult } from "@/lib/fit/types";
 import type { EffectiveListing, FitGap } from "./fit";
 
 /** Words for listing pages. Kept apart from the pages so every page says the same thing. */
@@ -72,6 +73,14 @@ export function basisNote(effective: EffectiveListing): string {
       ? "Based on the listing's measurements, some read by AI"
       : "Based on the seller's measurements";
   return sources.has("user") ? `${base}, with your corrections.` : `${base}.`;
+}
+
+/** "−2 cm vs. grey zip-up", "+4 cm vs. a typical knit on you", or why there's no comparison. */
+export function partNote(r: PartResult, category: string | null): string {
+  if (r.deltaCm === null) return r.source ? "Nothing to compare with" : "Not in the listing";
+  const sign = r.deltaCm > 0 ? "+" : r.deltaCm < 0 ? "−" : "±";
+  const against = r.anchor.kind === "reference" ? r.anchor.referenceTitle : `a typical ${category ?? "garment"} on you`;
+  return `${sign}${formatCm(r.deltaCm)} cm vs. ${against}`;
 }
 
 /** Chips for a listing card: size, condition, where the measurements came from. */

@@ -6,6 +6,7 @@ import { ENGINE_VERSION } from "@/lib/fit/constants";
 import type { PhotoChart } from "@/lib/ai/tasks/listing-photos";
 import type { SizeRecommendation } from "@/lib/fit/types";
 import { FIT_ZONE_ORDER, type FitZone } from "@/lib/fit-zones";
+import type { PageListing } from "@/lib/extension/page";
 import { PRICE_HISTORY_DAYS } from "@/lib/listings/constants";
 import {
   effectiveListing,
@@ -299,6 +300,26 @@ export const loadListing = cache(async (id: string): Promise<ListingDetail | nul
     inputsHash,
   };
 });
+
+/**
+ * The fit for a listing the user has open in their browser (the extension). If they've
+ * imported it, their own view of it is used, corrections and all; if that can't be
+ * predicted, or they haven't, it's worked out from what the page says, and not stored.
+ */
+export async function loadPageFit(userId: string, page: PageListing) {
+  const supabase = await createClient();
+  if (!supabase) throw new Error("Supabase isn't configured");
+  // Row-level security shows only listings this user imported.
+  const row = check(await supabase.from("listings").select("id").eq("canonical_url", page.canonicalUrl).limit(1), "the listing")[0];
+  const stored = row ? await loadListing(row.id) : null;
+  const base = { marketplace: page.marketplace, canonicalUrl: page.canonicalUrl, importedId: stored?.summary.id ?? null };
+  if (stored?.summary.fit?.prediction) {
+    const { effective, fit, sellerRating } = stored.summary;
+    return { ...base, effective, fit, sellerRating, recommendation: stored.recommendation };
+  }
+  const { context } = await loadUserState(supabase, userId);
+  return { ...base, effective: page.effective, fit: listingFit(page.effective, null, context), sellerRating: null, recommendation: null };
+}
 
 /** Where one of the user's imports stands, or null if it isn't theirs. */
 export async function loadImport(id: string): Promise<ImportState | null> {

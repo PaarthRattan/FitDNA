@@ -13,6 +13,8 @@ FitDNA builds a *Fit Passport* from a guided phone body scan plus a few referenc
   - `/search` Your listings, ranked by Purchase Confidence Score, with a "fits me" filter
   - `/search/[id]` Fit map v1 for a listing (coloured zones from the fit engine, no cloth physics)
   - `/saved` Saved listings
+  - `/alerts` Price alerts: watched listings, checked daily when `PRICE_CHECK_ENABLED=true` (see `.env.example`)
+- `apps/extension` — Chrome extension: the same fit prediction on the listing page itself
 - `design/` — `ROADMAP.md` (plan, stack, legal gates), `DESIGN-dell-1996.md` (visual system spec), and `support.js` (generated design-canvas runtime; do not edit)
 
 Visual language is the Dell '96 catalog system: black page frame, ribbon cards, eight-colour tint family used as fit-zone colours, Arial Black / Helvetica / Times stack, hard shadows only.

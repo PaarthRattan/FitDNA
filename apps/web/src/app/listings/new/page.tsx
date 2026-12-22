@@ -23,8 +23,12 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function NewListingPage({ searchParams }: { searchParams: SearchParams }) {
-  const importId = first((await searchParams).import);
-  await requireUser(importId ? `/listings/new?import=${encodeURIComponent(importId)}` : "/listings/new");
+  const params = await searchParams;
+  const importId = first(params.import);
+  // From the browser extension's "Save to FitDNA": filled in, but the user still presses the button.
+  const url = first(params.url)?.slice(0, 2000);
+  const query = importId ? `?import=${encodeURIComponent(importId)}` : url ? `?url=${encodeURIComponent(url)}` : "";
+  await requireUser(`/listings/new${query}`);
 
   if (importId) {
     const job = await loadImport(importId);
@@ -45,7 +49,7 @@ export default async function NewListingPage({ searchParams }: { searchParams: S
           Paste the link to a top or jacket you&apos;re thinking of buying. FitDNA reads the seller&apos;s measurements, you
           check them, and you see how it should fit you.
         </p>
-        <ImportForm />
+        <ImportForm url={url} />
         <p className="text-xs text-[#333] leading-[1.4]">
           We fetch the page with Firecrawl, our page-reading service, and keep the listing&apos;s details, not the page
           itself. If our own rules can&apos;t find every measurement, the listing&apos;s text (with names and contact

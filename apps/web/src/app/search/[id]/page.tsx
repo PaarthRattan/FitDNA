@@ -22,7 +22,6 @@ import { loadListing } from "@/lib/db/listings";
 import { FIT_ZONES, FIT_ZONE_ORDER } from "@/lib/fit-zones";
 import { FIT_PARTS } from "@/lib/fit/constants";
 import { formatCm } from "@/lib/fit/templates";
-import type { PartResult } from "@/lib/fit/types";
 import {
   GAP_ACTIONS,
   GAP_MESSAGES,
@@ -33,6 +32,7 @@ import {
   formatPrice,
   gapHref,
   listingChips,
+  partNote,
 } from "@/lib/listings/labels";
 import { marketplaceLabel } from "@/lib/listings/url";
 import { AlertForm } from "../../alerts/alert-form";
@@ -54,14 +54,6 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const listing = await loadListing((await params).id);
   return { title: listing ? `Fit map — ${marketplaceLabel(listing.summary.marketplace)}` : "Fit map" };
-}
-
-/** "−2 cm vs. grey zip-up", "+4 cm vs. a typical knit on you", or why there's no comparison. */
-function partNote(r: PartResult, category: string | null): string {
-  if (r.deltaCm === null) return r.source ? "Nothing to compare with" : "Not in the listing";
-  const sign = r.deltaCm > 0 ? "+" : r.deltaCm < 0 ? "−" : "±";
-  const against = r.anchor.kind === "reference" ? r.anchor.referenceTitle : `a typical ${category ?? "garment"} on you`;
-  return `${sign}${formatCm(r.deltaCm)} cm vs. ${against}`;
 }
 
 export default async function FitMapPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
