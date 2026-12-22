@@ -15,28 +15,32 @@ Scope v1: **tops + jackets** (chest / shoulder / length / sleeve).
 - GPU: Modal / RunPod serverless · Deploy: Vercel + Render · Sentry + PostHog
 
 ## Phase 0 — Foundations (wk 1–2)
-- [ ] Monorepo skeletons: Next.js app, FastAPI, Plasmo extension
-- [ ] Supabase schema: User, BodyProfile, FitPreference, ReferenceGarment, GarmentFingerprint, GarmentSize, MarketplaceListing, FitPrediction, Purchase, FitFeedback, PriceHistory
-- [ ] Consent flow v1 (Law 25 / PIPEDA express opt-in) + delete-raw-photos-after-processing pipeline
+- [x] Monorepo skeletons: Next.js app (`apps/web`), FastAPI scan service (`services/scan`)
+- [ ] Plasmo extension skeleton
+- [x] Supabase schema: consents, body measurements, fit preferences, reference garments, listings, size charts, purchases (with a snapshot of the prediction), fit feedback, price observations, scans, avatars. Predictions are worked out on each view, not stored
+- [ ] GarmentFingerprint table
+- [x] Consent flow v1 (Law 25 / PIPEDA express opt-in); scan photos are held in memory for one request and never stored, so there is nothing to delete afterwards
 
 ## Phase 1 — Fit Passport (wk 3–6)
-- [ ] Guided 2-photo capture flow, MediaPipe pose validation
+- [x] Guided 2-photo capture flow, MediaPipe pose validation
 - [x] Photo scan → measurements + ranges + confidence (M6a–c: service and web built, development only; the GPU path hasn't run yet)
 - [ ] M6d validation study: ≥30 adults vs helper-taken tape, go/no-go in `services/scan/evals/README.md`. No-go → ship the statistics pre-fill instead
 - [ ] M6e launch gates (below) before `SCAN_ENABLED=true` for real users
-- [ ] Manual tape-measure fallback
-- [ ] Reference garments: measure 3 owned tops/jackets
+- [x] Manual tape-measure fallback
+- [x] Reference garments: add and measure owned tops/jackets
 
 ## Phase 2 — Fit engine + extension (wk 7–11)
-- [ ] Ease rules engine (garment vs body vs reference pieces)
-- [ ] Size-chart OCR + garment fingerprint (1 retailer) + eBay Browse API
+- [x] Ease rules engine (garment vs body vs reference pieces)
+- [x] Listing import from a pasted link (Firecrawl), with measurements read from the text and photos
+- [x] Size-chart reading from listing photos (vision model)
+- [ ] Garment fingerprint (1 retailer) + eBay Browse API
 - [ ] Plasmo panel: size rec + confidence + written fit explanation
-- [ ] Fit map v1 (colored zones, no cloth physics)
+- [x] Fit map v1 (colored zones, no cloth physics)
 
 ## Phase 3 — Marketplace + feedback loop (wk 12–16)
 - [ ] Cross-marketplace same-item search (embeddings, duplicate detection)
-- [ ] Purchase Confidence Score (fit + price history + condition + seller)
-- [ ] Post-purchase fit-check flow → FitFeedback (the moat)
+- [ ] Purchase Confidence Score (fit + price history + condition + seller). Works on fit + condition; imports don't read a seller rating yet, and price observations are recorded but not used in the score
+- [x] Post-purchase fit-check flow → FitFeedback (the moat)
 - [ ] Friends-and-family beta (10 users)
 
 ## Phase 4 — v2 (only after validated demand)
