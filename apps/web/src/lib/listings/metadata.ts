@@ -37,7 +37,7 @@ const PRICE_KEYS = ["product:price:amount", "og:price:amount", "productPriceAmou
 const CURRENCY_KEYS = ["product:price:currency", "og:price:currency", "productPriceCurrency", "ogPriceCurrency"];
 
 /** " | Grailed", " - eBay" and similar site suffixes on page titles. */
-const SITE_SUFFIX = /\s+[|\-–—:]\s+(?:grailed|ebay|poshmark|mercari|depop|vinted)\b.*$/i;
+const SITE_SUFFIX = /\s+[|\-–—:]\s+(?:(?:grailed|ebay|poshmark|mercari|depop|vinted|ssense)\b|end\.(?=\s|$)).*$/i;
 const EBAY_SUFFIX = /\s+\|\s+ebay$/i;
 
 function firstString(value: unknown): string | null {

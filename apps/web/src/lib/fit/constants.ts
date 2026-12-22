@@ -97,7 +97,7 @@ export const CONDITION_SCORE = {
 /** Seller star rating at or below which the seller component is 0; 5 stars is 100. */
 export const SELLER_RATING_FLOOR = 3;
 
-/** Fewer price observations than this and the price component is left out. */
+/** Fewer days with a price than this and the price component is left out. */
 export const MIN_PRICE_HISTORY = 5;
 
 /** A listing that "fits me": not tight or oversized, and at least this score. */

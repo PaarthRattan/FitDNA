@@ -32,14 +32,76 @@ describe("parseListingUrl", () => {
     ["https://www.mercari.com/us/item/m12345678901/?ref=search", "mercari", "https://www.mercari.com/us/item/m12345678901/"],
     ["https://www.depop.com/products/jane_doe-vintage-wool-cardigan/", "depop", "https://www.depop.com/products/jane_doe-vintage-wool-cardigan/"],
     ["https://www.vinted.co.uk/items/4567890123-wool-cardigan?referrer=catalog", "vinted", "https://www.vinted.co.uk/items/4567890123"],
+    [
+      "https://www.ssense.com/en-ca/men/product/stone-island/black-warp-rib-nylon-jacket/19362491?isFromSearch=true",
+      "ssense",
+      "https://www.ssense.com/en-ca/men/product/stone-island/black-warp-rib-nylon-jacket/19362491",
+    ],
+    [
+      "https://www.endclothing.com/en-us/products/stone-island-light-nylon-hooded-jacket-l2s154100056-v005g?variant=55325692559698",
+      "end",
+      "https://www.endclothing.com/products/stone-island-light-nylon-hooded-jacket-l2s154100056-v005g",
+    ],
+    ["endclothing.com/products/arc-light-shell-jacket", "end", "https://www.endclothing.com/products/arc-light-shell-jacket"],
   ])("%s", (input, marketplace, canonicalUrl) => {
     expect(parseListingUrl(input)).toEqual({ ok: true, marketplace, canonicalUrl });
   });
 
-  it("refuses other sites, including look-alike domains", () => {
-    for (const url of ["https://example.com/itm/123456789012", "https://ebay.com.evil.test/itm/123456789012", "https://notgrailed.com/listings/123"]) {
-      expect(parseListingUrl(url)).toMatchObject({ ok: false, message: expect.stringContaining("can import listings from") });
+  it("treats look-alike domains as other shops, never as the marketplace they imitate", () => {
+    expect(parseListingUrl("https://notgrailed.com/listings/123")).toEqual({
+      ok: true,
+      marketplace: "other",
+      canonicalUrl: "https://notgrailed.com/listings/123",
+      site: "notgrailed.com",
+    });
+    expect(parseListingUrl("https://ebay.com.evil.test/itm/123456789012")).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    [
+      "https://www.uniqlo.com/ca/en/products/E471234-000/00?colorDisplayCode=09&utm_source=ig",
+      "https://www.uniqlo.com/ca/en/products/E471234-000/00",
+      "uniqlo.com",
+    ],
+    ["shop.example-brand.co.uk/products/arc-shell-jacket/?variant=123#reviews", "https://shop.example-brand.co.uk/products/arc-shell-jacket", "shop.example-brand.co.uk"],
+    ["http://www.oldshop.com/product.php?id=42&ref=mail&pid=7", "https://www.oldshop.com/product.php?id=42&pid=7", "oldshop.com"],
+    ["https://store.xn--80ak6aa92e.com/item/77", "https://store.xn--80ak6aa92e.com/item/77", "store.xn--80ak6aa92e.com"],
+  ])("accepts another shop's product link: %s", (input, canonicalUrl, site) => {
+    expect(parseListingUrl(input)).toEqual({ ok: true, marketplace: "other", canonicalUrl, site });
+  });
+
+  it("refuses private addresses on other shops", () => {
+    for (const url of [
+      "http://localhost:3000/products/x",
+      "http://localhost/products/x",
+      "https://127.0.0.1/products/x",
+      "https://2130706433/products/x",
+      "https://[::1]/products/x",
+      "https://10.0.0.5/item/1",
+      "https://intranet/products/x",
+      "https://shop.internal/products/x",
+      "https://printer.local/products/x",
+      "https://metadata.google.internal/computeMetadata/v1",
+    ]) {
+      expect(parseListingUrl(url), url).toMatchObject({ ok: false });
     }
+  });
+
+  it("refuses other shops' home, search, cart and collection pages", () => {
+    for (const url of [
+      "https://www.uniqlo.com/",
+      "https://www.uniqlo.com/ca/en/search?q=jacket",
+      "https://shop.example.com/products?query=hoodie",
+      "https://shop.example.com/collections/outerwear",
+      "https://shop.example.com/en-ca/collections/outerwear/",
+      "https://shop.example.com/cart",
+      "https://shop.example.com/account/login",
+      "https://shop.example.com/pages/size-guide",
+    ]) {
+      expect(parseListingUrl(url), url).toMatchObject({ ok: false, message: expect.stringContaining("search or category") });
+    }
+    // A product inside a collection is a product.
+    expect(parseListingUrl("https://shop.example.com/collections/outerwear/products/parka")).toMatchObject({ ok: true, marketplace: "other" });
   });
 
   it("refuses search and profile pages on supported sites", () => {
@@ -48,6 +110,9 @@ describe("parseListingUrl", () => {
       "https://www.grailed.com/shop?query=cardigan",
       "https://www.depop.com/jane_doe/",
       "https://www.vinted.com/catalog?search_text=cardigan",
+      "https://www.ssense.com/en-ca/men?q=stone%20island",
+      "https://www.endclothing.com/search?q=stone+island",
+      "https://www.endclothing.com/collections/mens-coats-jackets",
     ]) {
       expect(parseListingUrl(url)).toMatchObject({ ok: false, message: expect.stringContaining("not a single listing") });
     }
@@ -141,7 +206,7 @@ describe("firecrawl", () => {
     expect(firecrawlEnabled()).toBe(false);
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
-    expect(await scrapeListing("https://www.grailed.com/listings/1")).toEqual({ ok: false, error: "disabled" });
+    expect(await scrapeListing("https://www.grailed.com/listings/1")).toEqual({ ok: false, error: "disabled", credits: 0 });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -164,23 +229,39 @@ describe("firecrawl", () => {
     );
     vi.stubGlobal("fetch", fetchSpy);
     const result = await scrapeListing("https://www.grailed.com/listings/1");
-    expect(result).toMatchObject({ ok: true, markdown: "Pit to pit 22 in" });
+    expect(result).toMatchObject({ ok: true, markdown: "Pit to pit 22 in", rawHtml: null, credits: 1 });
     const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({ url: "https://www.grailed.com/listings/1", formats: ["markdown", "images"] });
+    const sent = JSON.parse(String(init.body));
+    expect(sent).toMatchObject({ url: "https://www.grailed.com/listings/1", formats: ["markdown", "images", "rawHtml"], onlyMainContent: true });
+    expect(sent).not.toHaveProperty("location");
+  });
+
+  it("asks for the shopper's country and the whole page when localised", async () => {
+    vi.stubEnv("FIRECRAWL_ENABLED", "true");
+    vi.stubEnv("FIRECRAWL_API_KEY", "fc-test");
+    vi.stubEnv("SCRAPE_COUNTRY", "");
+    const fetchSpy = vi.fn(async () =>
+      Response.json({ success: true, data: { markdown: "", rawHtml: "<html></html>", metadata: { statusCode: 200, creditsUsed: 1 } } }),
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const result = await scrapeListing("https://www.endclothing.com/products/x", { localised: true, fullPage: true, maxAgeMs: 0 });
+    expect(result).toMatchObject({ ok: true, rawHtml: "<html></html>", credits: 1 });
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ location: { country: "CA" }, onlyMainContent: false, maxAge: 0 });
   });
 
   it("reports a page the site blocked", async () => {
     vi.stubEnv("FIRECRAWL_ENABLED", "true");
     vi.stubEnv("FIRECRAWL_API_KEY", "fc-test");
     vi.stubGlobal("fetch", async () => Response.json({ success: true, data: { markdown: "", metadata: { statusCode: 403 } } }));
-    expect(await scrapeListing("https://www.grailed.com/listings/1")).toEqual({ ok: false, error: "blocked" });
+    expect(await scrapeListing("https://www.grailed.com/listings/1")).toEqual({ ok: false, error: "blocked", credits: 1 });
   });
 
   it("reports Firecrawl rate limits as busy", async () => {
     vi.stubEnv("FIRECRAWL_ENABLED", "true");
     vi.stubEnv("FIRECRAWL_API_KEY", "fc-test");
     vi.stubGlobal("fetch", async () => Response.json({ success: false, error: "Rate limit exceeded" }, { status: 429 }));
-    expect(await scrapeListing("https://www.grailed.com/listings/1")).toEqual({ ok: false, error: "busy" });
+    expect(await scrapeListing("https://www.grailed.com/listings/1")).toEqual({ ok: false, error: "busy", credits: 0 });
   });
 });
 

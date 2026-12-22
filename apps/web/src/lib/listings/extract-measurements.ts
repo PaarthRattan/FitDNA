@@ -447,7 +447,7 @@ const CATEGORY_WORDS: ReadonlyArray<[RegExp, GarmentCategory]> = [
   [/\b(?:shirt|overshirt|button[\s-](?:up|down)|flannel|oxford|polo|blouse)s?\b/i, "shirt"],
 ];
 
-const OUT_OF_SCOPE = /\b(?:jeans|pants|trousers|chinos|shorts|skirt|dress|leggings|joggers|sweatpants|shoes|sneakers|trainers|boots|sandals|loafers|heels|hat|cap|beanie|bag|backpack|belt|socks|scarf|gloves|sunglasses|watch|necklace|ring|bracelet|earrings)\b/i;
+const OUT_OF_SCOPE = /\b(?:jeans|pants|trousers|chinos|shorts|skirt|dress|leggings|joggers|sweatpants|shoes|sneakers|trainers|boots|sandals|loafers|heels|hat|cap|beanie|bag|backpack|belt|socks|scarf|gloves|sunglasses|watch|necklace|ring|bracelet|earrings|gift\s?cards?)\b/i;
 
 /** The garment category, from the listing title. */
 export function guessCategory(title: string | null): ListingCategory | null {

@@ -1,10 +1,16 @@
 import { IMPORT_STALE_SECONDS } from "./constants";
 import type { ScrapeError } from "./firecrawl";
 
-/** Why an import didn't read the page. Matches `listing_imports.error_code`. */
-export type ImportError = ScrapeError;
+/**
+ * Why an import didn't read the page. Matches `listing_imports.error_code`. The last two
+ * are for other shops' links: the page wasn't a product, or the product wasn't clothing.
+ */
+export type ImportError = ScrapeError | "not_product" | "not_clothing";
 
-export const IMPORT_ERRORS: readonly ImportError[] = ["disabled", "blocked", "not_found", "timeout", "busy", "failed"];
+export const IMPORT_ERRORS: readonly ImportError[] = ["disabled", "blocked", "not_found", "timeout", "busy", "failed", "not_product", "not_clothing"];
+
+/** Outcomes that end the import: there's nothing to enter by hand, so no manual form. */
+export const REJECTED_IMPORTS: readonly ImportError[] = ["not_product", "not_clothing"];
 
 export type ImportState =
   | { state: "working"; listingId: string }
@@ -35,7 +41,7 @@ export function importState(row: ImportRow, now = Date.now()): ImportState {
   return { state: "working", listingId: row.listing_id };
 }
 
-/** What to tell the user after an import, keyed by outcome. Every failure still leads to the manual form. */
+/** What to tell the user after an import, keyed by outcome. Every failure but a rejection still leads to the manual form. */
 export const IMPORT_MESSAGES: Record<ImportError | "done", string> = {
   done: "We read what we could from the listing. Check each number against the listing before you save.",
   disabled: "Reading listings automatically is switched off on this server, so enter the numbers from the listing yourself.",
@@ -44,6 +50,9 @@ export const IMPORT_MESSAGES: Record<ImportError | "done", string> = {
   timeout: "The page took too long to load. Enter the measurements yourself, or paste the link again later.",
   busy: "Too many listings are being read right now. Enter the measurements yourself, or paste the link again in a minute.",
   failed: "Something went wrong reading the page. Enter the measurements yourself, or paste the link again later.",
+  not_product:
+    "That page doesn't look like a single product for sale. It may be sold out, or a page about many products. Open the product itself and copy its link.",
+  not_clothing: "That doesn't look like a top or jacket. FitDNA predicts the fit of tops and jackets for now.",
 };
 
 export function importMessage(outcome: string | undefined): string | null {

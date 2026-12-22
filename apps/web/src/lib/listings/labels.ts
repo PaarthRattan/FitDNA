@@ -1,5 +1,6 @@
 import type { Condition, ScoreKey } from "@/lib/fit/score";
-import type { FitPart, MeasurementSource } from "@/lib/fit/types";
+import { formatCm } from "@/lib/fit/templates";
+import type { FitPart, MeasurementSource, PartResult } from "@/lib/fit/types";
 import type { EffectiveListing, FitGap } from "./fit";
 
 /** Words for listing pages. Kept apart from the pages so every page says the same thing. */
@@ -33,7 +34,7 @@ export const SCORE_LABELS: Record<ScoreKey, { label: string; missing: string }> 
   fit: { label: "Predicted fit", missing: "Can't predict yet" },
   condition: { label: "Condition", missing: "Not stated" },
   seller: { label: "Seller rating", missing: "Not known" },
-  price: { label: "Price vs. history", missing: "Not enough price history yet" },
+  price: { label: "Price vs. history", missing: "No price changes to compare yet" },
 };
 
 export const GAP_MESSAGES: Record<FitGap | "signed_out", string> = {
@@ -74,10 +75,35 @@ export function basisNote(effective: EffectiveListing): string {
   return sources.has("user") ? `${base}, with your corrections.` : `${base}.`;
 }
 
+/** "−2 cm vs. grey zip-up", "+4 cm vs. a typical knit on you", or why there's no comparison. */
+export function partNote(r: PartResult, category: string | null): string {
+  if (r.deltaCm === null) return r.source ? "Nothing to compare with" : "Not in the listing";
+  const sign = r.deltaCm > 0 ? "+" : r.deltaCm < 0 ? "−" : "±";
+  const against = r.anchor.kind === "reference" ? r.anchor.referenceTitle : `a typical ${category ?? "garment"} on you`;
+  return `${sign}${formatCm(r.deltaCm)} cm vs. ${against}`;
+}
+
 /** Chips for a listing card: size, condition, where the measurements came from. */
-export function listingChips(effective: EffectiveListing, opts: { sellerRating: number | null; isDemo: boolean }): string[] {
+export function listingChips(
+  effective: EffectiveListing,
+  opts: {
+    sellerRating: number | null;
+    isDemo: boolean;
+    /** A shop's product: its size is the user's likely size, not the listing's own. */
+    retail?: { recommendation: { label: string; inStock: boolean | null } | null } | null;
+  },
+): string[] {
   const chips: string[] = [];
   if (opts.isDemo) chips.push("DEMO");
+  if (opts.retail) {
+    const rec = opts.retail.recommendation;
+    if (rec) chips.push(`LIKELY SIZE ${rec.label.toUpperCase()}`);
+    if (rec?.inStock === true) chips.push("IN STOCK");
+    if (rec?.inStock === false) chips.push("SOLD OUT IN YOUR SIZE");
+    if (effective.condition) chips.push(CONDITION_LABELS[effective.condition].toUpperCase());
+    if (effective.estimated) chips.push("ESTIMATED FROM SIZE");
+    return chips;
+  }
   if (effective.sizeLabel) chips.push(`SIZE ${effective.sizeLabel.toUpperCase()}`);
   if (effective.condition) chips.push(CONDITION_LABELS[effective.condition].toUpperCase());
   if (opts.sellerRating !== null) chips.push(`SELLER ${opts.sellerRating.toFixed(1)}★`);

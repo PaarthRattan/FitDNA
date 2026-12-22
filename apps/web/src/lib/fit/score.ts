@@ -21,7 +21,7 @@ export interface ScoreInput {
   /** Seller star rating, 0–5. */
   sellerRating?: number;
   price?: number;
-  /** Past prices seen for comparable listings, same currency. */
+  /** Past prices to compare with, same currency. Today: this listing's own, one per day. */
   priceHistory?: number[];
 }
 

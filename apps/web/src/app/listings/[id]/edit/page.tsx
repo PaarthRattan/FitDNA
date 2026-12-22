@@ -9,7 +9,6 @@ import type { Assumption } from "@/lib/listings/extract-measurements";
 import { formInitial, type PartDetail } from "@/lib/listings/fit";
 import { formatPrice } from "@/lib/listings/labels";
 import { importMessage } from "@/lib/listings/status";
-import { marketplaceLabel } from "@/lib/listings/url";
 import { Button } from "@/components/ui";
 import { readPhotos } from "../../actions";
 import { ListingForm } from "./listing-form";
@@ -67,7 +66,7 @@ export default async function EditListingPage({ params, searchParams }: { params
   if (!listing) notFound();
 
   const { summary, override } = listing;
-  const site = marketplaceLabel(summary.marketplace);
+  const site = summary.siteLabel;
   const message = importMessage(outcome);
   const details = summary.effective.estimated ? {} : summary.effective.details;
   const hints = {

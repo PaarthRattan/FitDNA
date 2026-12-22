@@ -357,7 +357,8 @@ describe("retention (purge_expired)", () => {
     await db.query("insert into ai_runs (task, model, prompt_version, input_hash, status) values ('t', 'm', 'v', $1, 'ok')", ["e".repeat(64)]);
 
     const { rows } = await db.query("select * from purge_expired()");
-    expect(rows).toEqual([{ listings_deleted: 2, ai_runs_deleted: 1, scans_deleted: 0 }]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ listings_deleted: 2, ai_runs_deleted: 1, scans_deleted: 0 });
     const left = await db.query<{ id: string }>("select id from listings order by canonical_url");
     expect(left.rows.map((r) => r.id).sort()).toEqual([fresh, demo].sort());
     for (const table of ["listing_extractions", "price_observations", "listing_imports"]) {
@@ -380,5 +381,43 @@ describe("seed.sql", () => {
     await db.exec(seed);
     expect(await count(null, "listings")).toBe(4);
     expect(await count(null, "listing_extractions")).toBe(4);
+  });
+});
+
+describe("other shops", () => {
+  it("need a site name, and take the two rejection outcomes", async () => {
+    await expect(
+      db.query("insert into listings (marketplace, canonical_url) values ('other', 'https://shop.example.com/products/x')"),
+    ).rejects.toThrow(/check constraint/);
+    const { rows } = await db.query<{ id: string }>(
+      "insert into listings (marketplace, canonical_url, site) values ('other', 'https://shop.example.com/products/x', 'shop.example.com') returning id",
+    );
+    for (const code of ["not_product", "not_clothing"]) {
+      await db.query("insert into listing_imports (user_id, listing_id, status, error_code) values ($1, $2, 'failed', $3)", [ALICE, rows[0].id, code]);
+    }
+    await expect(
+      db.query("insert into listings (marketplace, canonical_url, site) values ('other', 'https://x.example.com/p', 'Not A Host!')"),
+    ).rejects.toThrow(/check constraint/);
+  });
+
+  it("can be bought, as can the two retailers", async () => {
+    for (const [marketplace, url, site] of [
+      ["other", "https://shop.example.com/products/x", "shop.example.com"],
+      ["ssense", "https://www.ssense.com/en-ca/men/product/a/b/12345678", null],
+      ["end", "https://www.endclothing.com/products/x", null],
+    ]) {
+      const { rows } = await db.query<{ id: string }>(
+        "insert into listings (marketplace, canonical_url, site) values ($1, $2, $3) returning id",
+        [marketplace, url, site],
+      );
+      await importFor(ALICE, rows[0].id);
+      await as(db, ALICE, () =>
+        db.query(
+          "insert into purchases (user_id, listing_id, marketplace, site, category, prediction, engine_version, inputs_hash) values ($1, $2, $3, $4, 'jacket', '{}', '1', 'h')",
+          [ALICE, rows[0].id, marketplace, site],
+        ),
+      );
+    }
+    expect((await as(db, ALICE, () => db.query("select * from purchases"))).rows).toHaveLength(3);
   });
 });

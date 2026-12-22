@@ -2,14 +2,18 @@ import Link from "next/link";
 import { FitZoneLegend, FooterNav, ScanSticker, SiteNav, TopBanner } from "@/components/chrome";
 import { Button, Card, CardSub, CardTitle, CardTitleBar, ChipRow, CtaBlock, Eyebrow, Sticker, TD, TD_BOLD, TH } from "@/components/ui";
 import { SITE } from "@/lib/data";
-import { loadRecentPredictions, type ListingSummary } from "@/lib/db/listings";
+import { loadRecentPredictions, loadUnseenNews, type ListingSummary } from "@/lib/db/listings";
 import { loadPassport } from "@/lib/db/passport";
 import { FIT_ZONES } from "@/lib/fit-zones";
-import { marketplaceLabel } from "@/lib/listings/url";
 import { asZone, categoryLabel, measurementChips, type ReferenceRow } from "@/lib/passport/mappers";
+import { NewsText } from "./alerts/news-text";
 
 export default async function WardrobePage() {
-  const [{ references, status }, recent] = await Promise.all([loadPassport("/"), loadRecentPredictions()]);
+  const [{ references, status }, recent, news] = await Promise.all([
+    loadPassport("/"),
+    loadRecentPredictions(),
+    loadUnseenNews(),
+  ]);
 
   return (
     <>
@@ -38,6 +42,18 @@ export default async function WardrobePage() {
 
         {/* Main column */}
         <main className="flex-1 p-5 pb-6 flex flex-col gap-5 min-w-0">
+          {news.length > 0 && (
+            <div className="border border-ink bg-tint-lime px-4 py-3 font-body text-sm flex flex-col gap-1">
+              <b className="font-ui text-xs">{news.length === 1 ? "1 UPDATE" : `${news.length} UPDATES`} ON YOUR LISTINGS</b>
+              {news.slice(0, 3).map((n) => (
+                <span key={n.id}>
+                  {n.listing ? <Link href={`/search/${n.listing.id}`}>{n.listing.effective.title ?? `${n.listing.siteLabel} listing`}</Link> : "A saved item"}{" "}
+                  <NewsText news={n} />
+                </span>
+              ))}
+              <Link href="/recommended">See what&apos;s new</Link>
+            </div>
+          )}
           <Eyebrow tint="olive">Your wardrobe</Eyebrow>
 
           {references.length === 0 ? (
@@ -127,7 +143,7 @@ function RecentPredictions({ listings }: { listings: ListingSummary[] }) {
               <tr key={l.id}>
                 <td className={TD}>
                   <Link href={`/search/${l.id}`} className="text-ink hover:text-primary">
-                    {l.effective.title ?? `${marketplaceLabel(l.marketplace)} listing`}
+                    {l.effective.title ?? `${l.siteLabel} listing`}
                   </Link>
                 </td>
                 <td className={TD}>
