@@ -36,3 +36,21 @@ export const LISTING_MAX_PHOTOS = 8;
 
 /** Page text beyond this is ignored: listing details are near the top. */
 export const MAX_PAGE_CHARS = 200_000;
+
+/** Listings one user may watch at a time. Also enforced by the database (`enforce_price_alert_cap`); keep the two in step. */
+export const PRICE_ALERT_CAP = 20;
+
+/** An alert is checked for this long, then has to be started again. Also how far back price history looks. */
+export const PRICE_HISTORY_DAYS = 90;
+
+/** A watched listing's price is read at most this often: under a day, so a daily schedule that starts a little early still runs. */
+export const PRICE_CHECK_EVERY_HOURS = 20;
+
+/** Most listings one daily run reads. Each costs a scrape credit; the longest-unchecked go first. */
+export const PRICE_CHECK_BATCH = 100;
+
+/** Pages read at once. Firecrawl's smallest plans allow two. */
+export const PRICE_CHECK_CONCURRENCY = 2;
+
+/** A run starts no new page after this long, so the last one ends inside the route's `maxDuration` (300 s). */
+export const PRICE_CHECK_START_BY_MS = 240_000;

@@ -42,7 +42,8 @@ export function apiStatusError(status: number): ScrapeError {
   return "failed";
 }
 
-export async function scrapeListing(url: string): Promise<ScrapeResult> {
+/** `fresh` skips Firecrawl's own cache, for reading today's price. */
+export async function scrapeListing(url: string, { fresh = false } = {}): Promise<ScrapeResult> {
   if (!firecrawlEnabled()) return { ok: false, error: "disabled" };
 
   let response: Response;
@@ -55,7 +56,7 @@ export async function scrapeListing(url: string): Promise<ScrapeResult> {
         formats: ["markdown", "images"],
         onlyMainContent: true,
         blockAds: true,
-        maxAge: LISTING_CACHE_HOURS * 3600 * 1000,
+        maxAge: fresh ? 0 : LISTING_CACHE_HOURS * 3600 * 1000,
         timeout: SCRAPE_TIMEOUT_MS,
       }),
       // Firecrawl's own timeout, plus time for the response to arrive.

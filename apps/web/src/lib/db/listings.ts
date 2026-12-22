@@ -6,6 +6,7 @@ import { ENGINE_VERSION } from "@/lib/fit/constants";
 import type { PhotoChart } from "@/lib/ai/tasks/listing-photos";
 import type { SizeRecommendation } from "@/lib/fit/types";
 import { FIT_ZONE_ORDER, type FitZone } from "@/lib/fit-zones";
+import { PRICE_HISTORY_DAYS } from "@/lib/listings/constants";
 import {
   effectiveListing,
   listingBaseline,
@@ -16,6 +17,7 @@ import {
   type FitContext,
   type ListingFit,
 } from "@/lib/listings/fit";
+import { dailyPrices, scoreHistory, type PriceAlert, type PricePoint } from "@/lib/listings/prices";
 import { importState, type ImportState } from "@/lib/listings/status";
 import { toBodyMeasurements, toReferenceGarment } from "@/lib/passport/mappers";
 import { isUuid } from "@/lib/passport/parse";
@@ -33,10 +35,11 @@ import { check, signedIn } from "./query";
  */
 
 type Client = SupabaseClient<Database>;
+type AlertRow = Database["public"]["Tables"]["price_alerts"]["Row"];
 type OverrideRow = Database["public"]["Tables"]["listing_overrides"]["Row"];
 
 const LISTING_COLUMNS =
-  "id, marketplace, canonical_url, title, price, currency, size_label, condition, seller_rating, image_urls, is_demo, fetched_at, created_at, listing_extractions (source, fields)" as const;
+  "id, marketplace, canonical_url, title, price, currency, size_label, condition, seller_rating, image_urls, is_demo, fetched_at, gone_at, created_at, listing_extractions (source, fields), price_observations (price, currency, observed_at)" as const;
 
 /** The most recent imports a list shows. */
 const MAX_LISTINGS = 200;
@@ -48,6 +51,10 @@ export interface ListingSummary {
   url: string | null;
   price: number | null;
   currency: string | null;
+  /** One price per day seen, oldest first. */
+  prices: PricePoint[];
+  /** The marketplace says it no longer exists. */
+  gone: boolean;
   sellerRating: number | null;
   isDemo: boolean;
   /** False when the page couldn't be read and everything came from the user. */
@@ -60,9 +67,12 @@ export interface ListingSummary {
   /** The user's purchase of it, and how they said it fit (M7), when they did. */
   purchaseId: string | null;
   outcome: FitZone | null;
+  /** The user's price alert on it. */
+  alert: PriceAlert | null;
 }
 
 interface UserState {
+  alerts: Map<string, PriceAlert>;
   overrides: Map<string, OverrideRow>;
   saved: Map<string, string>;
   purchased: Map<string, { at: string; id: string; outcome: FitZone | null }>;
@@ -71,17 +81,26 @@ interface UserState {
   versions: { body: Array<[string, string]>; references: Array<[string, string]> };
 }
 
+const toAlert = (a: AlertRow): PriceAlert => ({
+  startPrice: a.start_price,
+  currency: a.currency,
+  targetPrice: a.target_price,
+  startedAt: a.started_at,
+});
+
 async function loadUserState(supabase: Client, userId: string): Promise<UserState> {
-  const [overrides, saved, purchases, body, references] = await Promise.all([
+  const [overrides, saved, purchases, body, references, alerts] = await Promise.all([
     supabase.from("listing_overrides").select("*").eq("user_id", userId),
     supabase.from("saved_listings").select("listing_id, created_at").eq("user_id", userId),
     supabase.from("purchases").select("id, listing_id, purchased_at, fit_feedback (overall)").eq("user_id", userId),
     supabase.from("body_measurements").select("name, value_cm, confidence, updated_at").eq("user_id", userId),
     supabase.from("reference_garments").select("*").eq("user_id", userId).order("created_at"),
+    supabase.from("price_alerts").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
   ]);
   const bodyRows = check(body, "body measurements");
   const referenceRows = check(references, "reference garments");
   return {
+    alerts: new Map(check(alerts, "price alerts").map((a) => [a.listing_id, toAlert(a)])),
     overrides: new Map(check(overrides, "your corrections").map((o) => [o.listing_id, o])),
     saved: new Map(check(saved, "saved listings").map((s) => [s.listing_id, s.created_at])),
     purchased: new Map(
@@ -102,26 +121,31 @@ async function loadUserState(supabase: Client, userId: string): Promise<UserStat
 type ListingRow = NonNullable<Awaited<ReturnType<typeof selectListings>>["data"]>[number];
 
 function selectListings(supabase: Client) {
-  return supabase.from("listings").select(LISTING_COLUMNS);
+  const since = new Date(Date.now() - PRICE_HISTORY_DAYS * 24 * 3600 * 1000).toISOString();
+  return supabase.from("listings").select(LISTING_COLUMNS).gte("price_observations.observed_at", since);
 }
 
 function summarise(row: ListingRow, user: UserState | null): ListingSummary {
   const effective = effectiveListing(row, row.listing_extractions, user?.overrides.get(row.id) ?? null);
+  const prices = dailyPrices(row.price_observations, row.currency);
   return {
     id: row.id,
     marketplace: row.marketplace,
     url: row.is_demo ? null : row.canonical_url,
     price: row.price,
     currency: row.currency,
+    prices,
+    gone: row.gone_at !== null,
     sellerRating: row.seller_rating,
     isDemo: row.is_demo,
     fetched: row.fetched_at !== null,
     effective,
-    fit: user ? listingFit(effective, row.seller_rating, user.context) : null,
+    fit: user ? listingFit(effective, row.seller_rating, user.context, { price: row.price, history: scoreHistory(prices) }) : null,
     saved: user?.saved.has(row.id) ?? false,
     purchased: user?.purchased.has(row.id) ?? false,
     purchaseId: user?.purchased.get(row.id)?.id ?? null,
     outcome: user?.purchased.get(row.id)?.outcome ?? null,
+    alert: user?.alerts.get(row.id) ?? null,
   };
 }
 
@@ -182,6 +206,15 @@ export async function loadSavedListings(): Promise<ListingSummary[]> {
   const ids = [...state.saved.entries()].sort((a, b) => b[1].localeCompare(a[1])).map(([id]) => id);
   const rows = new Map((await listingsByIds(supabase, ids)).map((r) => [r.id, r]));
   return ids.flatMap((id) => (rows.has(id) ? [summarise(rows.get(id)!, state)] : []));
+}
+
+/** Listings the user is watching for a price drop, most recently added first. */
+export async function loadAlertListings(): Promise<Array<ListingSummary & { alert: PriceAlert }>> {
+  const { user, supabase } = await signedIn("/alerts");
+  const state = await loadUserState(supabase, user.id);
+  const ids = [...state.alerts.keys()];
+  const rows = new Map((await listingsByIds(supabase, ids)).map((r) => [r.id, r]));
+  return ids.flatMap((id) => (rows.has(id) ? [{ ...summarise(rows.get(id)!, state), alert: state.alerts.get(id)! }] : []));
 }
 
 /** Listings the user saved or bought, most recent first, for the wardrobe. */

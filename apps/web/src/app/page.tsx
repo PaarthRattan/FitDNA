@@ -2,14 +2,21 @@ import Link from "next/link";
 import { FitZoneLegend, FooterNav, ScanSticker, SiteNav, TopBanner } from "@/components/chrome";
 import { Button, Card, CardSub, CardTitle, CardTitleBar, ChipRow, CtaBlock, Eyebrow, Sticker, TD, TD_BOLD, TH } from "@/components/ui";
 import { SITE } from "@/lib/data";
-import { loadRecentPredictions, type ListingSummary } from "@/lib/db/listings";
+import { loadAlertListings, loadRecentPredictions, type ListingSummary } from "@/lib/db/listings";
 import { loadPassport } from "@/lib/db/passport";
 import { FIT_ZONES } from "@/lib/fit-zones";
+import { formatPrice } from "@/lib/listings/labels";
+import { alertState } from "@/lib/listings/prices";
 import { marketplaceLabel } from "@/lib/listings/url";
 import { asZone, categoryLabel, measurementChips, type ReferenceRow } from "@/lib/passport/mappers";
 
 export default async function WardrobePage() {
-  const [{ references, status }, recent] = await Promise.all([loadPassport("/"), loadRecentPredictions()]);
+  const [{ references, status }, recent, watched] = await Promise.all([
+    loadPassport("/"),
+    loadRecentPredictions(),
+    loadAlertListings(),
+  ]);
+  const drops = watched.filter((l) => alertState(l.alert, l) === "hit");
 
   return (
     <>
@@ -38,6 +45,18 @@ export default async function WardrobePage() {
 
         {/* Main column */}
         <main className="flex-1 p-5 pb-6 flex flex-col gap-5 min-w-0">
+          {drops.length > 0 && (
+            <div className="border border-ink bg-tint-lime px-4 py-3 font-body text-sm flex flex-col gap-1">
+              <b className="font-ui text-xs">{drops.length === 1 ? "PRICE DROP" : `${drops.length} PRICE DROPS`}</b>
+              {drops.slice(0, 3).map((l) => (
+                <span key={l.id}>
+                  <Link href={`/search/${l.id}`}>{l.effective.title ?? `${marketplaceLabel(l.marketplace)} listing`}</Link> is now{" "}
+                  <b>{formatPrice(l.price, l.currency)}</b>, was {formatPrice(l.alert.startPrice, l.alert.currency)}
+                </span>
+              ))}
+              <Link href="/alerts">See all price alerts</Link>
+            </div>
+          )}
           <Eyebrow tint="olive">Your wardrobe</Eyebrow>
 
           {references.length === 0 ? (

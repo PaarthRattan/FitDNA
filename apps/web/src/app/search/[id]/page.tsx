@@ -35,6 +35,8 @@ import {
   listingChips,
 } from "@/lib/listings/labels";
 import { marketplaceLabel } from "@/lib/listings/url";
+import { AlertForm } from "../../alerts/alert-form";
+import { PriceCard } from "../../alerts/price-card";
 import { markBought, saveListing, undoBought, unsaveListing } from "../../listings/actions";
 
 type Params = Promise<{ id: string }>;
@@ -43,6 +45,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const SAVED: Record<string, string> = {
   fit: "Saved. The prediction below uses your numbers.",
   listing: "Added to Saved.",
+  alert: "Price alert set. Hits show on your wardrobe and under Price alerts.",
   bought: "Recorded as bought. After it arrives, you'll be able to say how it fits.",
 };
 
@@ -264,6 +267,14 @@ export default async function FitMapPage({ params, searchParams }: { params: Par
                 </table>
               </div>
             </Card>
+          )}
+
+          {(l.prices.length > 0 || l.gone) && (
+            <PriceCard listing={l}>
+              {signedIn && !l.isDemo && !l.gone && !l.alert && l.price !== null && l.currency !== null && (
+                <AlertForm listingId={l.id} price={l.price} currency={l.currency} />
+              )}
+            </PriceCard>
           )}
 
           <div className="flex gap-2 flex-wrap">

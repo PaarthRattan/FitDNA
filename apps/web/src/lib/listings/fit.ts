@@ -223,12 +223,18 @@ export interface ListingFit {
   gap: FitGap | null;
 }
 
+/** A listing's price now, and its own past prices when there are enough to compare with. */
+export interface ListingPricing {
+  price: number | null;
+  history: number[] | null;
+}
+
 export interface FitContext {
   body: BodyMeasurements;
   references: ReferenceGarment[];
 }
 
-export function listingFit(effective: EffectiveListing, sellerRating: number | null, context: FitContext): ListingFit {
+export function listingFit(effective: EffectiveListing, sellerRating: number | null, context: FitContext, pricing?: ListingPricing): ListingFit {
   const none = (gap: FitGap): ListingFit => ({ prediction: null, score: null, gap });
   if (effective.outOfScope) return none("out_of_scope");
   if (!effective.category) return none("category");
@@ -244,6 +250,8 @@ export function listingFit(effective: EffectiveListing, sellerRating: number | n
     prediction,
     condition: effective.condition ?? undefined,
     sellerRating: sellerRating ?? undefined,
+    price: pricing?.price ?? undefined,
+    priceHistory: pricing?.history ?? undefined,
   });
   return { prediction, score, gap: null };
 }

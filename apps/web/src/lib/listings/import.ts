@@ -172,6 +172,8 @@ async function importListing(admin: Admin, importId: string) {
       image_urls: photos,
       content_hash: hash,
       fetched_at: now.toISOString(),
+      price_checked_at: now.toISOString(),
+      gone_at: null,
       retention_until: new Date(now.getTime() + LISTING_RETENTION_DAYS * 24 * HOUR_MS).toISOString(),
     })
     .eq("id", listing.id);

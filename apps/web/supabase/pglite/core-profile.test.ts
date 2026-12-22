@@ -49,6 +49,7 @@ describe("migrations", () => {
         "listing_imports",
         "listing_overrides",
         "listings",
+        "price_alerts",
         "price_observations",
         "purchases",
         "reference_garments",

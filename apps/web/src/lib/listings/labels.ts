@@ -33,7 +33,7 @@ export const SCORE_LABELS: Record<ScoreKey, { label: string; missing: string }> 
   fit: { label: "Predicted fit", missing: "Can't predict yet" },
   condition: { label: "Condition", missing: "Not stated" },
   seller: { label: "Seller rating", missing: "Not known" },
-  price: { label: "Price vs. history", missing: "Not enough price history yet" },
+  price: { label: "Price vs. history", missing: "No price changes to compare yet" },
 };
 
 export const GAP_MESSAGES: Record<FitGap | "signed_out", string> = {

@@ -163,17 +163,37 @@ isOneToOne: false
                   ]
                 },"listings": {
                   Row: {
-                    "canonical_url": string,"condition": string | null,"content_hash": string | null,"created_at": string,"currency": string | null,"fetched_at": string | null,"id": string,"image_urls": (string)[],"is_demo": boolean,"marketplace": string,"price": number | null,"retention_until": string | null,"seller_rating": number | null,"size_label": string | null,"title": string | null,"updated_at": string
+                    "canonical_url": string,"condition": string | null,"content_hash": string | null,"created_at": string,"currency": string | null,"fetched_at": string | null,"gone_at": string | null,"id": string,"image_urls": (string)[],"is_demo": boolean,"marketplace": string,"price": number | null,"price_checked_at": string | null,"retention_until": string | null,"seller_rating": number | null,"size_label": string | null,"title": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "canonical_url": string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace": string,"price"?: number | null,"retention_until"?: string | null,"seller_rating"?: number | null,"size_label"?: string | null,"title"?: string | null,"updated_at"?: string
+                    "canonical_url": string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"gone_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace": string,"price"?: number | null,"price_checked_at"?: string | null,"retention_until"?: string | null,"seller_rating"?: number | null,"size_label"?: string | null,"title"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "canonical_url"?: string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace"?: string,"price"?: number | null,"retention_until"?: string | null,"seller_rating"?: number | null,"size_label"?: string | null,"title"?: string | null,"updated_at"?: string
+                    "canonical_url"?: string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"gone_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace"?: string,"price"?: number | null,"price_checked_at"?: string | null,"retention_until"?: string | null,"seller_rating"?: number | null,"size_label"?: string | null,"title"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
+                  ]
+                },"price_alerts": {
+                  Row: {
+                    "created_at": string,"currency": string,"listing_id": string,"start_price": number,"started_at": string,"target_price": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"currency": string,"listing_id": string,"start_price": number,"started_at"?: string,"target_price"?: number | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"currency"?: string,"listing_id"?: string,"start_price"?: number,"started_at"?: string,"target_price"?: number | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "price_alerts_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"price_observations": {
                   Row: {
