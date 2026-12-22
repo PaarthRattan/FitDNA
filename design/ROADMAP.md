@@ -6,7 +6,8 @@ Scope v1: **tops + jackets** (chest / shoulder / length / sleeve).
 
 ## Stack
 - Web: Next.js + React + TS + Tailwind + shadcn/ui · 3D: React Three Fiber
-- Extension: plain MV3 + esbuild in `apps/extension` (Plasmo has had no release since May 2025) — reads the page the user is on; eBay Browse API; affiliate feeds later
+- Extension: plain MV3 + esbuild in `apps/extension` (Plasmo has had no release since May 2025) — reads the page the user is on and shows the fit; eBay Browse API; affiliate feeds later
+- Scheduled scraping (built 2026-11, off by default): saved searches on Grailed, eBay, SSENSE and END., restock checks and price alerts, run hourly through Firecrawl with a monthly credit budget. Retailers (SSENSE, END.) should move to affiliate product feeds (SSENSE gives affiliates its catalog; END.'s program is on Impact) once accepted
 - Backend: FastAPI + Python, Celery + Redis · DB: Supabase Postgres + pgvector · files: R2/S3
 - Body: self-built photo scan in `services/scan`: SAM 3D Body (SAM License) → MHR body model (Apache 2.0), two-view refinement, tape-style measurements, ANSUR II statistics as prior and fallback. Meshcapade shut down its platform on 2026-04-18; Bodygram keeps photos up to 30 days. Nothing touches SMPL/SMPL-X (non-commercial).
 - Scan guidance: MediaPipe Pose (on-device) · Garment analysis: SAM 2 + OCR + CLIP/SigLIP
@@ -40,7 +41,7 @@ Scope v1: **tops + jackets** (chest / shoulder / length / sleeve).
 ## Phase 3 — Marketplace + feedback loop (wk 12–16)
 - [ ] Cross-marketplace same-item search (embeddings, duplicate detection)
 - [ ] Purchase Confidence Score (fit + price history + condition + seller). Works on fit + condition + the listing's own price history; imports don't read a seller rating yet, and comparing with similar listings' prices needs the eBay Browse API
-- [x] Price alerts: daily check of watched listings, shown in the app (no emails yet). Off until `PRICE_CHECK_ENABLED=true`
+- [x] Price alerts: daily check of watched listings, shown in the app (no emails yet). Runs in the scheduler, so off until `SCHEDULED_SCRAPING_ENABLED=true`
 - [x] Post-purchase fit-check flow → FitFeedback (the moat)
 - [ ] Friends-and-family beta (10 users)
 
@@ -57,6 +58,7 @@ Scope v1: **tops + jackets** (chest / shoulder / length / sleeve).
 - Geo-gate Illinois (fails closed on unknown regions). Since the 2024 BIPA amendment a consent route is possible, but the gate stays the simpler choice
 - Confirm the ANSUR II licence before real users see statistics-based numbers
 - Quebec privacy lawyer review before public launch
+- Terms-of-service review of Grailed, eBay, SSENSE and END. before `SCHEDULED_SCRAPING_ENABLED=true` for real users (it fetches their search pages automatically), and before reading pages through the extension
 
 ## To validate next
 - Concierge/fake-door test: will people do the 10-min setup?

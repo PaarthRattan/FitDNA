@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listingFromPage } from "@/lib/extension/page";
-import { PAGE_META_KEYS, PAGE_TEXT_MAX, type ExtensionFit } from "@/lib/extension/types";
+import { PAGE_DATA_MAX, PAGE_META_KEYS, PAGE_TEXT_MAX, type ExtensionFit } from "@/lib/extension/types";
 import { readPage } from "../src/read-page";
 import { errorView, render } from "../src/view";
 
-const read = (max = PAGE_TEXT_MAX) => readPage(PAGE_META_KEYS, max);
+const read = (max = PAGE_TEXT_MAX) => readPage(PAGE_META_KEYS, max, PAGE_DATA_MAX, false)!;
 
 beforeEach(() => {
   document.head.innerHTML = "";
@@ -32,6 +32,23 @@ describe("readPage", () => {
     const page = read(50);
     expect(page.meta).toEqual({ "og:title": "Cardigan" });
     expect(page.text.length).toBeLessThanOrEqual(50);
+  });
+
+  it("on a site it doesn't know, returns nothing unless the page says it's a product", () => {
+    const shop = () => readPage(PAGE_META_KEYS, PAGE_TEXT_MAX, PAGE_DATA_MAX, true);
+    document.body.innerHTML = `<main>Private message: length 27 in</main><script type="application/ld+json">{"@type":"BreadcrumbList"}</script>`;
+    expect(shop()).toBeNull();
+    document.head.innerHTML = `<meta property="og:type" content="product">`;
+    expect(shop()?.text).toContain("Private message");
+  });
+
+  it("sends the product data and size picker, and no other scripts or selects", () => {
+    document.body.innerHTML = `<main><script>var secret = 1</script><script type="application/ld+json">{"@type":"Product","name":"Tee"}</script>
+      <select name="country"><option>Canada</option></select><select><option>Select a size</option><option>M</option></select></main>`;
+    const { data } = read();
+    expect(data).toContain('"name":"Tee"');
+    expect(data).toContain("Select a size");
+    expect(data).not.toMatch(/secret|Canada/);
   });
 
   it("gives the server's reader what it needs", () => {

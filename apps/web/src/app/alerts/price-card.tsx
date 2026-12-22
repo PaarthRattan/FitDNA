@@ -22,7 +22,7 @@ export function PriceCard({ listing: l, children }: { listing: ListingSummary; c
       </CardTitleBar>
       {l.gone && (
         <p className="bg-tint-salmon border-b border-ink px-4 py-2.5 font-body text-sm">
-          The marketplace says this listing no longer exists. It may have sold.
+          The site says this listing no longer exists. It may have sold.
         </p>
       )}
       {summary && (

@@ -43,14 +43,11 @@ export const PRICE_ALERT_CAP = 20;
 /** An alert is checked for this long, then has to be started again. Also how far back price history looks. */
 export const PRICE_HISTORY_DAYS = 90;
 
-/** A watched listing's price is read at most this often: under a day, so a daily schedule that starts a little early still runs. */
-export const PRICE_CHECK_EVERY_HOURS = 20;
+/**
+ * Raw HTML beyond this is ignored. It's only searched for JSON-LD and a size picker,
+ * which shops put in the first megabyte or so (product pages measured 0.4–0.8 MB).
+ */
+export const MAX_RAW_HTML_CHARS = 2_000_000;
 
-/** Most listings one daily run reads. Each costs a scrape credit; the longest-unchecked go first. */
-export const PRICE_CHECK_BATCH = 100;
-
-/** Pages read at once. Firecrawl's smallest plans allow two. */
-export const PRICE_CHECK_CONCURRENCY = 2;
-
-/** A run starts no new page after this long, so the last one ends inside the route's `maxDuration` (300 s). */
-export const PRICE_CHECK_START_BY_MS = 240_000;
+/** The shopper's country, for shops that pick the store and currency by location (END.). */
+export const DEFAULT_SCRAPE_COUNTRY = "CA";

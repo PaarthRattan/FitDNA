@@ -15,8 +15,8 @@ import { readCapped } from "@/lib/scan/body";
  * refused, and there are no CORS headers for one to read the answer with.
  */
 
-/** Text, meta tags and JSON escapes, in up to 4-byte characters. */
-const MAX_BODY_BYTES = 400_000;
+/** Text, meta tags, product data and JSON escapes, in up to 4-byte characters. */
+const MAX_BODY_BYTES = 800_000;
 const EXTENSION_ORIGIN = /^(?:chrome|moz)-extension:\/\/[a-z0-9-]+$/i;
 
 const reply = (status: number, body: ExtensionFit | { error: ExtensionError }) =>

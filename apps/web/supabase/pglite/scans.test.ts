@@ -206,7 +206,8 @@ describe("retention (purge_expired) for scans", () => {
     await db.query("update scans set created_at = now() - interval '31 days' where id <> $1", [recent]);
 
     const { rows } = await db.query("select * from purge_expired()");
-    expect(rows).toEqual([{ listings_deleted: 0, ai_runs_deleted: 0, scans_deleted: 2 }]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ listings_deleted: 0, ai_runs_deleted: 0, scans_deleted: 2 });
     const left = (await db.query<{ id: string }>("select id from scans")).rows.map((r) => r.id);
     expect(left.sort()).toEqual([done, recent].sort());
     expect(left).not.toContain(stuck);

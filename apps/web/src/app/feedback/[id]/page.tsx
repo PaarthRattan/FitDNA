@@ -6,7 +6,6 @@ import { loadPurchase } from "@/lib/db/feedback";
 import { FIT_ZONES } from "@/lib/fit-zones";
 import { FIT_PARTS } from "@/lib/fit/constants";
 import { PART_LABELS } from "@/lib/listings/labels";
-import { marketplaceLabel } from "@/lib/listings/url";
 import { FeedbackForm } from "../feedback-form";
 
 export const metadata: Metadata = { title: "How did it fit?" };
@@ -29,7 +28,7 @@ export default async function FitCheckPage({ params }: { params: Params }) {
       <main className="p-5 flex-1">
         <Card className="max-w-2xl">
           <CardTitleBar>
-            <CardTitle>{marketplaceLabel(purchase.marketplace).toUpperCase()}</CardTitle>
+            <CardTitle>{purchase.siteLabel.toUpperCase()}</CardTitle>
             <CardSub>
               {purchase.title ?? "Untitled listing"}
               {purchase.sizeLabel ? ` · size ${purchase.sizeLabel}` : ""}

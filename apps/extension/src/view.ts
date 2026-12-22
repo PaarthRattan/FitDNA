@@ -9,11 +9,9 @@ export type View =
   | { kind: "fit"; fit: ExtensionFit }
   | { kind: "message"; text: string; action?: { label: string; path: string } };
 
-const SITES = "eBay, Grailed, Poshmark, Mercari, Depop or Vinted";
-
 export const NOT_A_LISTING: View = {
   kind: "message",
-  text: `Open a single listing on ${SITES}, then click the FitDNA button again.`,
+  text: "This doesn't look like a single top or jacket for sale. Open one on a shop or resale site, then click the FitDNA button again.",
 };
 
 /** `url` is the listing's address, so signing in leads back to it. */
@@ -99,7 +97,7 @@ export function render(root: HTMLElement, view: View, open: (path: string) => vo
     nodes.push(
       el("p", {
         className: "small",
-        text: fit.imported ? "Uses this listing as saved on FitDNA, with any corrections you made." : "Read from this page just now. Check the seller's measurements before you buy.",
+        text: fit.imported ? "Uses this listing as saved on FitDNA, with any corrections you made." : "Read from this page just now. Check the measurements before you buy.",
       }),
     );
   }

@@ -1,19 +1,21 @@
 import { FIT_ZONES } from "@/lib/fit-zones";
 import { FIT_PARTS } from "@/lib/fit/constants";
-import type { SizeRecommendation } from "@/lib/fit/types";
 import type { EffectiveListing, ListingFit } from "@/lib/listings/fit";
 import { GAP_ACTIONS, GAP_MESSAGES, PART_LABELS, basisNote, gapHref, listingChips, partNote } from "@/lib/listings/labels";
-import { marketplaceLabel } from "@/lib/listings/url";
+import type { RetailRecommendation } from "@/lib/listings/retail";
 import type { ExtensionFit } from "./types";
 
 /** The panel's contents, in the same words as the fit map page. */
 export function toExtensionFit(input: {
-  marketplace: string;
+  site: string;
   canonicalUrl: string;
   effective: EffectiveListing;
   fit: ListingFit;
   sellerRating: number | null;
-  recommendation: SizeRecommendation | null;
+  /** From the listing's own size chart. */
+  chartSize: string | null;
+  /** Shops that sell it in several sizes. */
+  retail: { recommendation: RetailRecommendation | null } | null;
   /** The listing's id, when the user has imported it. */
   importedId: string | null;
 }): ExtensionFit {
@@ -26,7 +28,7 @@ export function toExtensionFit(input: {
   else if (fit.gap) action = { label: GAP_ACTIONS[fit.gap], path: importedId ? gapHref(fit.gap, importedId) : importPath };
 
   return {
-    site: marketplaceLabel(input.marketplace),
+    site: input.site,
     title: effective.title,
     prediction: prediction?.overall
       ? {
@@ -47,8 +49,8 @@ export function toExtensionFit(input: {
         }
       : null,
     gap: fit.gap ? GAP_MESSAGES[fit.gap] : null,
-    bestSize: input.recommendation?.label ?? null,
-    chips: listingChips(effective, { sellerRating: input.sellerRating, isDemo: false }),
+    bestSize: input.retail?.recommendation?.label ?? input.chartSize,
+    chips: listingChips(effective, { sellerRating: input.sellerRating, isDemo: false, retail: input.retail }),
     imported: importedId !== null,
     action,
   };

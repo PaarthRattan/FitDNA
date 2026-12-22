@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { POST } from "@/app/api/extension/fit/route";
 import { listingFit, type FitContext } from "@/lib/listings/fit";
-import { listingFromPage, parsePageReading } from "./page";
+import { listingFromPage, pageView, parsePageReading } from "./page";
 import { toExtensionFit } from "./respond";
 import { PAGE_TEXT_MAX, type PageReading } from "./types";
 
@@ -11,6 +11,7 @@ const page = (over: Partial<PageReading> = {}): PageReading => ({
   title: "Wool cardigan | Grailed",
   meta: { "og:title": "Margiela wool cardigan | Grailed", "og:url": "https://www.grailed.com/listings/54321098-wool-cardigan" },
   text: "Size: M\nCondition: Excellent\nPit to pit\t22 in\nShoulder\t17.5 in\nLength\t27 in\nSleeve\t25 in",
+  data: "",
   ...over,
 });
 const context: FitContext = {
@@ -24,7 +25,8 @@ const context: FitContext = {
 };
 const answer = (p: PageReading, ctx = context, importedId: string | null = null) => {
   const listing = listingFromPage(p)!;
-  return toExtensionFit({ ...listing, fit: listingFit(listing.effective, null, ctx), sellerRating: null, recommendation: null, importedId });
+  const { effective, retail } = pageView(listing, ctx);
+  return toExtensionFit({ ...listing, effective, retail, fit: listingFit(effective, null, ctx), sellerRating: null, chartSize: null, importedId });
 };
 
 describe("parsePageReading", () => {
@@ -61,7 +63,17 @@ describe("listingFromPage", () => {
 
   it("is null off a listing page", () => {
     expect(listingFromPage(page({ url: "https://www.grailed.com/shop" }))).toBeNull();
-    expect(listingFromPage(page({ url: "https://example.com/listings/123" }))).toBeNull();
+    expect(listingFromPage(page({ url: "https://mail.example.com/listings/123" }))).toBeNull();
+  });
+
+  it("takes any shop's page that says it's a clothing product, and no other page", () => {
+    const shop = (meta: PageReading["meta"], title: string) =>
+      listingFromPage(page({ url: "https://www.a-shop.com/items/fleece-1?utm_source=x", title, meta, text: "Soft and warm" }));
+    expect(shop({ "og:type": "product" }, "Fleece Jacket")).toMatchObject({
+      marketplace: "other", site: "a-shop.com", canonicalUrl: "https://www.a-shop.com/items/fleece-1", effective: { category: "jacket" },
+    });
+    expect(shop({}, "Fleece Jacket")).toBeNull();
+    expect(shop({ "og:type": "product" }, "Desk lamp")).toBeNull();
   });
 });
 
@@ -83,6 +95,31 @@ describe("toExtensionFit", () => {
     expect(none.gap).toContain("No measurements yet");
     expect(none.action.path).toContain("/listings/new?url=");
     expect(answer(page(), { body: {}, references: [] }).action).toEqual({ label: "Add a garment", path: "/passport/garments/new" });
+  });
+});
+
+describe("a shop's product", () => {
+  const PRODUCT = JSON.stringify({ "@type": "Product", name: "Grey Knit Sweater", offers: { price: 200, priceCurrency: "CAD" } });
+  const retail = page({
+    url: "https://www.ssense.com/en-ca/men/product/a-brand/grey-knit-sweater/12345678",
+    title: "Grey Knit Sweater | SSENSE",
+    meta: {},
+    // About the model, not the garment.
+    text: "Model wears a size M. Chest 90 cm",
+    data: `<script type="application/ld+json">${PRODUCT}</script>
+      <select><option>SELECT A SIZE</option><option>S</option><option>M - Only 1 remaining</option><option disabled>L - Sold Out</option></select>`,
+  });
+
+  it("gives the likely size with its stock, not the model's measurements", () => {
+    const fit = answer(retail);
+    expect(["S", "M", "L"]).toContain(fit.bestSize);
+    expect(fit.chips[0]).toBe(`LIKELY SIZE ${fit.bestSize}`);
+    expect(fit.chips[1]).toMatch(/IN STOCK|SOLD OUT/);
+    expect(fit.prediction!.basis).toContain("typical measurements");
+  });
+
+  it("has no size to suggest without a passport", () => {
+    expect(answer(retail, { body: {}, references: [] })).toMatchObject({ prediction: null, bestSize: null });
   });
 });
 

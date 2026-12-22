@@ -6,7 +6,6 @@ import { agreementSummary, describeComparison } from "@/lib/feedback/feedback";
 import { FIT_ZONES } from "@/lib/fit-zones";
 import { FIT_PARTS } from "@/lib/fit/constants";
 import { PART_LABELS } from "@/lib/listings/labels";
-import { marketplaceLabel } from "@/lib/listings/url";
 
 export const metadata: Metadata = { title: "Fit feedback" };
 
@@ -73,7 +72,7 @@ function PurchaseCard({ purchase: p }: { purchase: PurchaseWithFeedback }) {
   return (
     <Card className="max-w-3xl">
       <CardTitleBar>
-        <CardTitle>{marketplaceLabel(p.marketplace).toUpperCase()}</CardTitle>
+        <CardTitle>{p.siteLabel.toUpperCase()}</CardTitle>
         <CardSub>
           {p.title ?? "Untitled listing"} · bought {bought}
           {p.sizeLabel ? ` · size ${p.sizeLabel}` : ""}

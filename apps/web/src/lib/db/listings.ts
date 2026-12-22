@@ -6,7 +6,7 @@ import { ENGINE_VERSION } from "@/lib/fit/constants";
 import type { PhotoChart } from "@/lib/ai/tasks/listing-photos";
 import type { SizeRecommendation } from "@/lib/fit/types";
 import { FIT_ZONE_ORDER, type FitZone } from "@/lib/fit-zones";
-import type { PageListing } from "@/lib/extension/page";
+import { pageView, type PageListing } from "@/lib/extension/page";
 import { PRICE_HISTORY_DAYS } from "@/lib/listings/constants";
 import {
   effectiveListing,
@@ -18,8 +18,11 @@ import {
   type FitContext,
   type ListingFit,
 } from "@/lib/listings/fit";
-import { dailyPrices, scoreHistory, type PriceAlert, type PricePoint } from "@/lib/listings/prices";
+import { alertState, dailyPrices, scoreHistory, type PriceAlert, type PricePoint } from "@/lib/listings/prices";
+import { readStoredGuide, recommendRetailSize, type RetailRecommendation } from "@/lib/listings/retail";
+import { readStoredSizes, type RetailSize } from "@/lib/listings/sizes";
 import { importState, type ImportState } from "@/lib/listings/status";
+import { isRetail, marketplaceLabel } from "@/lib/listings/url";
 import { toBodyMeasurements, toReferenceGarment } from "@/lib/passport/mappers";
 import { isUuid } from "@/lib/passport/parse";
 import { createClient } from "@/lib/supabase/server";
@@ -40,7 +43,18 @@ type AlertRow = Database["public"]["Tables"]["price_alerts"]["Row"];
 type OverrideRow = Database["public"]["Tables"]["listing_overrides"]["Row"];
 
 const LISTING_COLUMNS =
-  "id, marketplace, canonical_url, title, price, currency, size_label, condition, seller_rating, image_urls, is_demo, fetched_at, gone_at, created_at, listing_extractions (source, fields), price_observations (price, currency, observed_at)" as const;
+  "id, marketplace, canonical_url, title, price, currency, size_label, condition, seller_rating, image_urls, is_demo, fetched_at, gone_at, created_at, site, sizes, sizes_checked_at, size_guide, listing_extractions (source, fields), price_observations (price, currency, observed_at)" as const;
+
+/** A retail product (SSENSE, END.): its sizes with stock, and the size likely to be the user's. */
+export interface RetailSummary {
+  sizes: RetailSize[];
+  /** When stock was last read. */
+  checkedAt: string | null;
+  /** The page had the brand's body size guide. */
+  hasGuide: boolean;
+  /** Null when signed out, or when there's nothing to go on (no chest measurement, no category). */
+  recommendation: RetailRecommendation | null;
+}
 
 /** The most recent imports a list shows. */
 const MAX_LISTINGS = 200;
@@ -48,6 +62,8 @@ const MAX_LISTINGS = 200;
 export interface ListingSummary {
   id: string;
   marketplace: string;
+  /** The site's name for display: "Grailed", or another shop's address ("uniqlo.com"). */
+  siteLabel: string;
   /** The listing on its marketplace; null for demo listings. */
   url: string | null;
   price: number | null;
@@ -70,12 +86,17 @@ export interface ListingSummary {
   outcome: FitZone | null;
   /** The user's price alert on it. */
   alert: PriceAlert | null;
+  /** Retail products only. */
+  retail: RetailSummary | null;
+  /** The size the user is watching for a restock (saved retail items), and whether it was in stock at the last check. */
+  watch: { size: string; inStock: boolean | null } | null;
 }
 
 interface UserState {
   alerts: Map<string, PriceAlert>;
   overrides: Map<string, OverrideRow>;
   saved: Map<string, string>;
+  watching: Map<string, { size: string; inStock: boolean | null }>;
   purchased: Map<string, { at: string; id: string; outcome: FitZone | null }>;
   context: FitContext;
   /** Which inputs a prediction used, by identity and edit time, never by value. */
@@ -92,7 +113,7 @@ const toAlert = (a: AlertRow): PriceAlert => ({
 async function loadUserState(supabase: Client, userId: string): Promise<UserState> {
   const [overrides, saved, purchases, body, references, alerts] = await Promise.all([
     supabase.from("listing_overrides").select("*").eq("user_id", userId),
-    supabase.from("saved_listings").select("listing_id, created_at").eq("user_id", userId),
+    supabase.from("saved_listings").select("listing_id, created_at, watch_size, watch_in_stock").eq("user_id", userId),
     supabase.from("purchases").select("id, listing_id, purchased_at, fit_feedback (overall)").eq("user_id", userId),
     supabase.from("body_measurements").select("name, value_cm, confidence, updated_at").eq("user_id", userId),
     supabase.from("reference_garments").select("*").eq("user_id", userId).order("created_at"),
@@ -100,10 +121,14 @@ async function loadUserState(supabase: Client, userId: string): Promise<UserStat
   ]);
   const bodyRows = check(body, "body measurements");
   const referenceRows = check(references, "reference garments");
+  const savedRows = check(saved, "saved listings");
   return {
     alerts: new Map(check(alerts, "price alerts").map((a) => [a.listing_id, toAlert(a)])),
     overrides: new Map(check(overrides, "your corrections").map((o) => [o.listing_id, o])),
-    saved: new Map(check(saved, "saved listings").map((s) => [s.listing_id, s.created_at])),
+    saved: new Map(savedRows.map((s) => [s.listing_id, s.created_at])),
+    watching: new Map(
+      savedRows.flatMap((s) => (s.watch_size ? [[s.listing_id, { size: s.watch_size, inStock: s.watch_in_stock }] as const] : [])),
+    ),
     purchased: new Map(
       check(purchases, "purchases").flatMap((p) =>
         p.listing_id
@@ -126,12 +151,33 @@ function selectListings(supabase: Client) {
   return supabase.from("listings").select(LISTING_COLUMNS).gte("price_observations.observed_at", since);
 }
 
+/**
+ * A retail product has no size of its own, so its likely size for this user stands in
+ * for one: the prediction is then for that size, from typical measurements, and is
+ * labelled as an estimate (`effective.estimated`). A size the user typed wins. Other
+ * shops count as retail when their page was read as one (it listed sizes).
+ */
+function retailView(row: ListingRow, override: OverrideRow | null, user: UserState | null) {
+  let effective = effectiveListing(row, row.listing_extractions, override);
+  if (!isRetail(row.marketplace) && !(row.marketplace === "other" && row.sizes !== null)) return { effective, retail: null };
+  const sizes = readStoredSizes(row.sizes);
+  const guide = readStoredGuide(row.size_guide);
+  const recommendation = user
+    ? recommendRetailSize({ category: effective.category, stretch: effective.stretch, sizes, guide, context: user.context })
+    : null;
+  if (recommendation && !override?.size_label) {
+    effective = effectiveListing({ ...row, size_label: recommendation.label }, row.listing_extractions, override);
+  }
+  return { effective, retail: { sizes, checkedAt: row.sizes_checked_at, hasGuide: guide !== null, recommendation } };
+}
+
 function summarise(row: ListingRow, user: UserState | null): ListingSummary {
-  const effective = effectiveListing(row, row.listing_extractions, user?.overrides.get(row.id) ?? null);
+  const { effective, retail } = retailView(row, user?.overrides.get(row.id) ?? null, user);
   const prices = dailyPrices(row.price_observations, row.currency);
   return {
     id: row.id,
     marketplace: row.marketplace,
+    siteLabel: marketplaceLabel(row.marketplace, row.site),
     url: row.is_demo ? null : row.canonical_url,
     price: row.price,
     currency: row.currency,
@@ -147,6 +193,8 @@ function summarise(row: ListingRow, user: UserState | null): ListingSummary {
     purchaseId: user?.purchased.get(row.id)?.id ?? null,
     outcome: user?.purchased.get(row.id)?.outcome ?? null,
     alert: user?.alerts.get(row.id) ?? null,
+    retail,
+    watch: user?.watching.get(row.id) ?? null,
   };
 }
 
@@ -200,6 +248,21 @@ export async function loadSearchListings(): Promise<SearchListings> {
   return { configured: true, signedIn: true, listings: (await demo()).map((r) => summarise(r, state)).sort(byScore), showingDemo: true };
 }
 
+/**
+ * Everything the user has imported (pasted, read by the extension, or read in full by a
+ * saved search), with predictions, plus the fit context for estimating search results
+ * that haven't been read. For /recommended.
+ */
+export async function loadUserListings(): Promise<{ listings: ListingSummary[]; context: FitContext }> {
+  const { user, supabase } = await signedIn("/recommended");
+  const [ids, state] = await Promise.all([importedIds(supabase, user.id), loadUserState(supabase, user.id)]);
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const listings = (await listingsByIds(supabase, ids))
+    .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+    .map((r) => summarise(r, state));
+  return { listings, context: state.context };
+}
+
 /** Saved listings, most recently saved first. */
 export async function loadSavedListings(): Promise<ListingSummary[]> {
   const { user, supabase } = await signedIn("/saved");
@@ -216,6 +279,60 @@ export async function loadAlertListings(): Promise<Array<ListingSummary & { aler
   const ids = [...state.alerts.keys()];
   const rows = new Map((await listingsByIds(supabase, ids)).map((r) => [r.id, r]));
   return ids.flatMap((id) => (rows.has(id) ? [{ ...summarise(rows.get(id)!, state), alert: state.alerts.get(id)! }] : []));
+}
+
+/** News about listings the user follows: a watched size back in stock, or a price alert met. */
+export interface ListingNews {
+  id: string;
+  kind: "restock" | "price_drop";
+  listing: ListingSummary | null;
+  /** The size that's back (restocks). */
+  size: string | null;
+  isNew: boolean;
+}
+
+interface NoteRow {
+  id: string;
+  kind: string;
+  listing_id: string | null;
+  size_label: string | null;
+  seen_at: string | null;
+}
+
+/**
+ * Notification rows (newest first) as news. A price drop is news only while it still
+ * holds: not once the price is back up, or the alert was restarted or removed.
+ */
+export function toNews(rows: readonly NoteRow[], byId: ReadonlyMap<string, ListingSummary>): ListingNews[] {
+  const dropped = new Set<string>();
+  return rows.flatMap((n): ListingNews[] => {
+    const listing = (n.listing_id && byId.get(n.listing_id)) || null;
+    const base = { id: n.id, listing, isNew: !n.seen_at };
+    if (n.kind === "restock" && n.listing_id && n.size_label) return [{ ...base, kind: "restock", size: n.size_label }];
+    if (n.kind !== "price_drop" || !listing?.alert || dropped.has(listing.id) || alertState(listing.alert, listing) !== "hit") return [];
+    dropped.add(listing.id);
+    return [{ ...base, kind: "price_drop", size: null }];
+  });
+}
+
+/** News the user hasn't seen yet, newest first, for the wardrobe. */
+export async function loadUnseenNews(): Promise<ListingNews[]> {
+  const { user, supabase } = await signedIn("/");
+  const rows = check(
+    await supabase
+      .from("notifications")
+      .select("id, kind, listing_id, size_label, seen_at")
+      .eq("user_id", user.id)
+      .in("kind", ["restock", "price_drop"])
+      .is("seen_at", null)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    "notifications",
+  );
+  if (rows.length === 0) return [];
+  const ids = [...new Set(rows.flatMap((r) => (r.listing_id ? [r.listing_id] : [])))];
+  const [state, listings] = await Promise.all([loadUserState(supabase, user.id), listingsByIds(supabase, ids)]);
+  return toNews(rows, new Map(listings.map((r) => [r.id, summarise(r, state)])));
 }
 
 /** Listings the user saved or bought, most recent first, for the wardrobe. */
@@ -312,27 +429,32 @@ export async function loadPageFit(userId: string, page: PageListing) {
   // Row-level security shows only listings this user imported.
   const row = check(await supabase.from("listings").select("id").eq("canonical_url", page.canonicalUrl).limit(1), "the listing")[0];
   const stored = row ? await loadListing(row.id) : null;
-  const base = { marketplace: page.marketplace, canonicalUrl: page.canonicalUrl, importedId: stored?.summary.id ?? null };
+  const base = { site: page.site, canonicalUrl: page.canonicalUrl, importedId: stored?.summary.id ?? null };
   if (stored?.summary.fit?.prediction) {
-    const { effective, fit, sellerRating } = stored.summary;
-    return { ...base, effective, fit, sellerRating, recommendation: stored.recommendation };
+    const { effective, fit, sellerRating, retail } = stored.summary;
+    return { ...base, effective, fit, sellerRating, retail, chartSize: stored.recommendation?.label ?? null };
   }
   const { context } = await loadUserState(supabase, userId);
-  return { ...base, effective: page.effective, fit: listingFit(page.effective, null, context), sellerRating: null, recommendation: null };
+  const { effective, retail } = pageView(page, context);
+  return { ...base, effective, fit: listingFit(effective, null, context), sellerRating: null, retail, chartSize: null };
 }
 
-/** Where one of the user's imports stands, or null if it isn't theirs. */
-export async function loadImport(id: string): Promise<ImportState | null> {
+/**
+ * Where one of the user's imports stands, or null if it isn't theirs. `retail` says the
+ * listing is a shop's product, which has no seller measurements to confirm.
+ */
+export async function loadImport(id: string): Promise<(ImportState & { retail: boolean }) | null> {
   const { user, supabase } = await signedIn("/listings/new");
   if (!isUuid(id)) return null;
   const row = check(
     await supabase
       .from("listing_imports")
-      .select("listing_id, status, error_code, updated_at")
+      .select("listing_id, status, error_code, updated_at, listings (marketplace, sizes)")
       .eq("id", id)
       .eq("user_id", user.id)
       .limit(1),
     "the import",
   )[0];
-  return row ? importState(row) : null;
+  const retail = isRetail(row?.listings?.marketplace ?? "") || (row?.listings?.marketplace === "other" && row.listings.sizes !== null);
+  return row ? { ...importState(row), retail } : null;
 }

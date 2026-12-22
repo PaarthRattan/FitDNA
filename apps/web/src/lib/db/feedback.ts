@@ -1,4 +1,5 @@
 import "server-only";
+import { marketplaceLabel } from "@/lib/listings/url";
 import type { FitZone } from "@/lib/fit-zones";
 import { FIT_PARTS } from "@/lib/fit/constants";
 import type { FitPart } from "@/lib/fit/types";
@@ -20,6 +21,8 @@ export interface PurchaseWithFeedback {
   id: string;
   listingId: string | null;
   marketplace: string;
+  /** The site's name for display. */
+  siteLabel: string;
   title: string | null;
   category: string;
   sizeLabel: string | null;
@@ -47,7 +50,7 @@ async function load(returnTo: string, id?: string): Promise<PurchaseWithFeedback
   const { user, supabase } = await signedIn(returnTo);
   let purchases = supabase
     .from("purchases")
-    .select("id, listing_id, marketplace, listing_title, category, size_label, prediction, purchased_at")
+    .select("id, listing_id, marketplace, site, listing_title, category, size_label, prediction, purchased_at")
     .eq("user_id", user.id)
     .order("purchased_at", { ascending: false });
   if (id) purchases = purchases.eq("id", id);
@@ -60,6 +63,7 @@ async function load(returnTo: string, id?: string): Promise<PurchaseWithFeedback
     id: p.id,
     listingId: p.listing_id,
     marketplace: p.marketplace,
+    siteLabel: marketplaceLabel(p.marketplace, p.site),
     title: p.listing_title,
     category: p.category,
     sizeLabel: p.size_label,

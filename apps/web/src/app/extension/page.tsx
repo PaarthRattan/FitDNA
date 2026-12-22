@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { FooterNav, TopBanner } from "@/components/chrome";
 import { Button, Card, CardTitle, CardTitleBar, Eyebrow } from "@/components/ui";
-import { SUPPORTED_SITES } from "@/lib/listings/url";
 
 export const metadata: Metadata = { title: "Browser extension" };
 
 const STEPS = [
-  `Open a top or jacket on ${SUPPORTED_SITES}.`,
+  "Open a top or jacket on a resale site or in an online shop.",
   "Click the FitDNA button in your toolbar.",
   "See how it should fit you, how sure we are and why, without leaving the page.",
 ];

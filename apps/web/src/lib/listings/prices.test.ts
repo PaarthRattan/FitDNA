@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GET } from "@/app/api/cron/prices/route";
+import { GET } from "@/app/api/cron/scheduled/route";
+import { toNews, type ListingSummary } from "@/lib/db/listings";
 import { effectiveListing, listingFit } from "./fit";
 import { alertState, dailyPrices, parseTarget, scoreHistory, summarisePrices, type PriceAlert } from "./prices";
 
@@ -109,11 +110,11 @@ describe("parseTarget", () => {
   });
 });
 
-describe("the price-check route", () => {
-  beforeEach(() => vi.stubEnv("PRICE_CHECK_ENABLED", "false"));
+describe("the scheduler route, which runs price checks", () => {
+  beforeEach(() => vi.stubEnv("SCHEDULED_SCRAPING_ENABLED", "false"));
   afterEach(() => vi.unstubAllEnvs());
   const call = (authorization?: string) =>
-    GET(new Request("http://localhost/api/cron/prices", { headers: authorization ? { authorization } : {} }));
+    GET(new Request("http://localhost/api/cron/scheduled", { headers: authorization ? { authorization } : {} }));
 
   it("refuses everyone when no secret is set", async () => {
     vi.stubEnv("CRON_SECRET", "");
@@ -126,7 +127,28 @@ describe("the price-check route", () => {
     vi.stubEnv("CRON_SECRET", "a-long-enough-secret");
     expect((await call("Bearer wrong")).status).toBe(401);
     const response = await call("Bearer a-long-enough-secret");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ skipped: "disabled" });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "disabled" });
+  });
+});
+
+describe("toNews", () => {
+  const alert: PriceAlert = { startPrice: 100, currency: "USD", targetPrice: null, startedAt: "2026-12-20T00:00:00Z" };
+  const listing = (over: object = {}) => ({ id: "l1", price: 80, currency: "USD", gone: false, alert, ...over }) as unknown as ListingSummary;
+  const note = (id: string, kind = "price_drop", size_label: string | null = null) => ({ id, kind, listing_id: "l1", size_label, seen_at: null });
+  const kinds = (rows: ReturnType<typeof note>[], l: ListingSummary) => toNews(rows, new Map([[l.id, l]])).map((n) => n.id);
+
+  it("shows restocks, and each listing's latest price drop once", () => {
+    expect(kinds([note("a"), note("b", "restock", "M"), note("c")], listing())).toEqual(["a", "b"]);
+  });
+
+  it("drops a price drop that no longer holds", () => {
+    expect(kinds([note("a")], listing({ price: 100 }))).toEqual([]);
+    expect(kinds([note("a")], listing({ gone: true }))).toEqual([]);
+    expect(kinds([note("a")], listing({ alert: null }))).toEqual([]);
+  });
+
+  it("leaves new search hits to their own section", () => {
+    expect(kinds([note("a", "new_hit")], listing())).toEqual([]);
   });
 });

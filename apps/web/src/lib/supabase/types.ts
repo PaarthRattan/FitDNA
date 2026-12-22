@@ -67,6 +67,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"extension_connect_codes": {
+                  Row: {
+                    "code_hash": string,"created_at": string,"expires_at": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"created_at"?: string,"expires_at": string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"created_at"?: string,"expires_at"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"fit_feedback": {
                   Row: {
                     "chest": string | null,"created_at": string,"id": string,"kept": boolean | null,"length": string | null,"overall": string,"purchase_id": string,"shoulder": string | null,"sleeve": string | null,"updated_at": string,"user_id": string
@@ -123,14 +137,14 @@ isOneToOne: false
                   ]
                 },"listing_imports": {
                   Row: {
-                    "created_at": string,"error_code": string | null,"id": string,"listing_id": string,"status": string,"updated_at": string,"user_id": string
+                    "created_at": string,"error_code": string | null,"id": string,"listing_id": string,"origin": string,"status": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"error_code"?: string | null,"id"?: string,"listing_id": string,"status"?: string,"updated_at"?: string,"user_id": string
+                    "created_at"?: string,"error_code"?: string | null,"id"?: string,"listing_id": string,"origin"?: string,"status"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"error_code"?: string | null,"id"?: string,"listing_id"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"error_code"?: string | null,"id"?: string,"listing_id"?: string,"origin"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -161,30 +175,76 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"listings": {
+                },"listing_page_reads": {
                   Row: {
-                    "canonical_url": string,"condition": string | null,"content_hash": string | null,"created_at": string,"currency": string | null,"fetched_at": string | null,"gone_at": string | null,"id": string,"image_urls": (string)[],"is_demo": boolean,"marketplace": string,"price": number | null,"price_checked_at": string | null,"retention_until": string | null,"seller_rating": number | null,"size_label": string | null,"title": string | null,"updated_at": string
+                    "ai_fields": Json | null,"condition": string | null,"content_hash": string,"currency": string | null,"extractor_version": string,"fields": NonNullable<Json>,"image_urls": (string)[],"listing_id": string,"price": number | null,"read_at": string,"size_label": string | null,"sizes": Json | null,"title": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "canonical_url": string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"gone_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace": string,"price"?: number | null,"price_checked_at"?: string | null,"retention_until"?: string | null,"seller_rating"?: number | null,"size_label"?: string | null,"title"?: string | null,"updated_at"?: string
+                    "ai_fields"?: Json | null,"condition"?: string | null,"content_hash": string,"currency"?: string | null,"extractor_version": string,"fields"?: NonNullable<Json>,"image_urls"?: (string)[],"listing_id": string,"price"?: number | null,"read_at"?: string,"size_label"?: string | null,"sizes"?: Json | null,"title"?: string | null,"user_id": string
                   }
                   Update: {
-                    "canonical_url"?: string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"gone_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace"?: string,"price"?: number | null,"price_checked_at"?: string | null,"retention_until"?: string | null,"seller_rating"?: number | null,"size_label"?: string | null,"title"?: string | null,"updated_at"?: string
+                    "ai_fields"?: Json | null,"condition"?: string | null,"content_hash"?: string,"currency"?: string | null,"extractor_version"?: string,"fields"?: NonNullable<Json>,"image_urls"?: (string)[],"listing_id"?: string,"price"?: number | null,"read_at"?: string,"size_label"?: string | null,"sizes"?: Json | null,"title"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "listing_page_reads_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"listings": {
+                  Row: {
+                    "canonical_url": string,"condition": string | null,"content_hash": string | null,"created_at": string,"currency": string | null,"fetched_at": string | null,"gone_at": string | null,"id": string,"image_urls": (string)[],"is_demo": boolean,"marketplace": string,"price": number | null,"price_checked_at": string | null,"restock_claimed_until": string | null,"retention_until": string | null,"seller_rating": number | null,"site": string | null,"size_guide": Json | null,"size_label": string | null,"sizes": Json | null,"sizes_checked_at": string | null,"title": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "canonical_url": string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"gone_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace": string,"price"?: number | null,"price_checked_at"?: string | null,"restock_claimed_until"?: string | null,"retention_until"?: string | null,"seller_rating"?: number | null,"site"?: string | null,"size_guide"?: Json | null,"size_label"?: string | null,"sizes"?: Json | null,"sizes_checked_at"?: string | null,"title"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "canonical_url"?: string,"condition"?: string | null,"content_hash"?: string | null,"created_at"?: string,"currency"?: string | null,"fetched_at"?: string | null,"gone_at"?: string | null,"id"?: string,"image_urls"?: (string)[],"is_demo"?: boolean,"marketplace"?: string,"price"?: number | null,"price_checked_at"?: string | null,"restock_claimed_until"?: string | null,"retention_until"?: string | null,"seller_rating"?: number | null,"site"?: string | null,"size_guide"?: Json | null,"size_label"?: string | null,"sizes"?: Json | null,"sizes_checked_at"?: string | null,"title"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
                   ]
-                },"price_alerts": {
+                },"notifications": {
                   Row: {
-                    "created_at": string,"currency": string,"listing_id": string,"start_price": number,"started_at": string,"target_price": number | null,"user_id": string
+                    "created_at": string,"id": string,"kind": string,"listing_id": string | null,"search_result_id": string | null,"seen_at": string | null,"size_label": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"currency": string,"listing_id": string,"start_price": number,"started_at"?: string,"target_price"?: number | null,"user_id": string
+                    "created_at"?: string,"id"?: string,"kind": string,"listing_id"?: string | null,"search_result_id"?: string | null,"seen_at"?: string | null,"size_label"?: string | null,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"currency"?: string,"listing_id"?: string,"start_price"?: number,"started_at"?: string,"target_price"?: number | null,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"kind"?: string,"listing_id"?: string | null,"search_result_id"?: string | null,"seen_at"?: string | null,"size_label"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_search_result_id_user_id_fkey"
+      columns: ["search_result_id","user_id"]
+isOneToOne: false
+      referencedRelation: "search_results"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                },"price_alerts": {
+                  Row: {
+                    "created_at": string,"currency": string,"listing_id": string,"notified_at": string | null,"start_price": number,"started_at": string,"target_price": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"currency": string,"listing_id": string,"notified_at"?: string | null,"start_price": number,"started_at"?: string,"target_price"?: number | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"currency"?: string,"listing_id"?: string,"notified_at"?: string | null,"start_price"?: number,"started_at"?: string,"target_price"?: number | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -217,14 +277,14 @@ isOneToOne: false
                   ]
                 },"purchases": {
                   Row: {
-                    "category": string,"engine_version": string,"id": string,"inputs_hash": string,"listing_id": string | null,"listing_title": string | null,"listing_url": string | null,"marketplace": string,"prediction": NonNullable<Json>,"purchased_at": string,"size_label": string | null,"user_id": string
+                    "category": string,"engine_version": string,"id": string,"inputs_hash": string,"listing_id": string | null,"listing_title": string | null,"listing_url": string | null,"marketplace": string,"prediction": NonNullable<Json>,"purchased_at": string,"site": string | null,"size_label": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category": string,"engine_version": string,"id"?: string,"inputs_hash": string,"listing_id"?: string | null,"listing_title"?: string | null,"listing_url"?: string | null,"marketplace": string,"prediction": NonNullable<Json>,"purchased_at"?: string,"size_label"?: string | null,"user_id": string
+                    "category": string,"engine_version": string,"id"?: string,"inputs_hash": string,"listing_id"?: string | null,"listing_title"?: string | null,"listing_url"?: string | null,"marketplace": string,"prediction": NonNullable<Json>,"purchased_at"?: string,"site"?: string | null,"size_label"?: string | null,"user_id": string
                   }
                   Update: {
-                    "category"?: string,"engine_version"?: string,"id"?: string,"inputs_hash"?: string,"listing_id"?: string | null,"listing_title"?: string | null,"listing_url"?: string | null,"marketplace"?: string,"prediction"?: NonNullable<Json>,"purchased_at"?: string,"size_label"?: string | null,"user_id"?: string
+                    "category"?: string,"engine_version"?: string,"id"?: string,"inputs_hash"?: string,"listing_id"?: string | null,"listing_title"?: string | null,"listing_url"?: string | null,"marketplace"?: string,"prediction"?: NonNullable<Json>,"purchased_at"?: string,"site"?: string | null,"size_label"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -251,14 +311,14 @@ isOneToOne: false
                   ]
                 },"saved_listings": {
                   Row: {
-                    "created_at": string,"listing_id": string,"user_id": string
+                    "created_at": string,"listing_id": string,"user_id": string,"watch_in_stock": boolean | null,"watch_size": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"listing_id": string,"user_id": string
+                    "created_at"?: string,"listing_id": string,"user_id": string,"watch_in_stock"?: boolean | null,"watch_size"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"listing_id"?: string,"user_id"?: string
+                    "created_at"?: string,"listing_id"?: string,"user_id"?: string,"watch_in_stock"?: boolean | null,"watch_size"?: string | null
                   }
                   Relationships: [
                     {
@@ -268,6 +328,20 @@ isOneToOne: false
       referencedRelation: "listings"
       referencedColumns: ["id"]
     }
+                  ]
+                },"saved_searches": {
+                  Row: {
+                    "blocked_until": string | null,"category": string | null,"claimed_until": string | null,"created_at": string,"department": string | null,"domain": string,"enabled": boolean,"fail_count": number,"id": string,"interval_hours": number,"last_result_count": number | null,"last_run_at": string | null,"last_status": string | null,"marketplace": string,"max_price": number | null,"query": string,"size_labels": (string)[],"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocked_until"?: string | null,"category"?: string | null,"claimed_until"?: string | null,"created_at"?: string,"department"?: string | null,"domain": string,"enabled"?: boolean,"fail_count"?: number,"id"?: string,"interval_hours"?: number,"last_result_count"?: number | null,"last_run_at"?: string | null,"last_status"?: string | null,"marketplace": string,"max_price"?: number | null,"query": string,"size_labels"?: (string)[],"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "blocked_until"?: string | null,"category"?: string | null,"claimed_until"?: string | null,"created_at"?: string,"department"?: string | null,"domain"?: string,"enabled"?: boolean,"fail_count"?: number,"id"?: string,"interval_hours"?: number,"last_result_count"?: number | null,"last_run_at"?: string | null,"last_status"?: string | null,"marketplace"?: string,"max_price"?: number | null,"query"?: string,"size_labels"?: (string)[],"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"scans": {
                   Row: {
@@ -282,6 +356,46 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"scrape_runs": {
+                  Row: {
+                    "created_at": string,"credits": number,"id": number,"kind": string,"marketplace": string,"ms": number | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"credits"?: number,"id"?: never,"kind": string,"marketplace": string,"ms"?: number | null,"status": string
+                  }
+                  Update: {
+                    "created_at"?: string,"credits"?: number,"id"?: never,"kind"?: string,"marketplace"?: string,"ms"?: number | null,"status"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"search_results": {
+                  Row: {
+                    "canonical_url": string,"currency": string | null,"first_seen_at": string,"hidden": boolean,"id": string,"image_url": string | null,"last_seen_at": string,"listing_id": string | null,"marketplace": string,"price": number | null,"saved_search_id": string,"size_label": string | null,"sizes": (string)[],"title": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "canonical_url": string,"currency"?: string | null,"first_seen_at"?: string,"hidden"?: boolean,"id"?: string,"image_url"?: string | null,"last_seen_at"?: string,"listing_id"?: string | null,"marketplace": string,"price"?: number | null,"saved_search_id": string,"size_label"?: string | null,"sizes"?: (string)[],"title"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "canonical_url"?: string,"currency"?: string | null,"first_seen_at"?: string,"hidden"?: boolean,"id"?: string,"image_url"?: string | null,"last_seen_at"?: string,"listing_id"?: string | null,"marketplace"?: string,"price"?: number | null,"saved_search_id"?: string,"size_label"?: string | null,"sizes"?: (string)[],"title"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "search_results_listing_id_fkey"
+      columns: ["listing_id"]
+isOneToOne: false
+      referencedRelation: "listings"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "search_results_saved_search_id_user_id_fkey"
+      columns: ["saved_search_id","user_id"]
+isOneToOne: false
+      referencedRelation: "saved_searches"
+      referencedColumns: ["id","user_id"]
+    }
                   ]
                 },"size_charts": {
                   Row: {
@@ -309,13 +423,54 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "has_current_consent":
+            "claim_due_prices":
+{ Args: { "p_alert_days": number,"p_every_hours": number,"p_lease_seconds": number,"p_limit": number }; Returns: {
+              "canonical_url": string,"id": string,"marketplace": string
+            }[]
+                           },
+"claim_due_restocks":
+{ Args: { "p_every_hours": number,"p_lease_seconds": number,"p_limit": number }; Returns: {
+              "canonical_url": string,"id": string,"marketplace": string
+            }[]
+                           },
+"claim_due_searches":
+{ Args: { "p_lease_seconds": number,"p_limit": number }; Returns: {
+              "blocked_until": string | null,
+"category": string | null,
+"claimed_until": string | null,
+"created_at": string,
+"department": string | null,
+"domain": string,
+"enabled": boolean,
+"fail_count": number,
+"id": string,
+"interval_hours": number,
+"last_result_count": number | null,
+"last_run_at": string | null,
+"last_status": string | null,
+"marketplace": string,
+"max_price": number | null,
+"query": string,
+"size_labels": (string)[],
+"updated_at": string,
+"user_id": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "saved_searches"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
+"has_current_consent":
 { Args: { "p_scope": string }; Returns: boolean
                            },
 "purge_expired":
 { Args: Record<PropertyKey, never>; Returns: {
-              "ai_runs_deleted": number,"listings_deleted": number,"scans_deleted": number
+              "ai_runs_deleted": number,"listings_deleted": number,"notifications_deleted": number,"page_reads_deleted": number,"scans_deleted": number,"scrape_runs_deleted": number,"search_results_deleted": number
             }[]
+                           },
+"scrape_credits_since":
+{ Args: { "p_since": string }; Returns: number
                            }
           }
           Enums: {

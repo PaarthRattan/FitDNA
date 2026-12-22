@@ -1,10 +1,11 @@
 # FitDNA browser extension
 
-Click the FitDNA button on an eBay, Grailed, Poshmark, Mercari, Depop or Vinted listing to
-see the predicted fit, confidence, Purchase Confidence Score and written explanation there.
+Click the FitDNA button on a resale listing or a shop's product page to see the predicted fit,
+your likely size, confidence, Purchase Confidence Score and written explanation there.
 
-It reads the page only on that click, sends its text to `/api/extension/fit`, and stores
-nothing. Listing links and the reading rules are shared with `apps/web/src`.
+It reads the page only on that click, sends its text and product data to `/api/extension/fit`, and stores
+nothing. On sites FitDNA doesn't know it first checks that the page says it's a product, and
+sends nothing if it doesn't. Listing links and the reading rules are shared with `apps/web/src`.
 
 ## Try it
 

@@ -1,4 +1,4 @@
-import { PAGE_META_KEYS, PAGE_TEXT_MAX, type ExtensionError, type ExtensionFit } from "@/lib/extension/types";
+import { PAGE_DATA_MAX, PAGE_META_KEYS, PAGE_TEXT_MAX, type ExtensionError, type ExtensionFit } from "@/lib/extension/types";
 import { marketplaceLabel, parseListingUrl } from "@/lib/listings/url";
 import { readPage } from "./read-page";
 import { NOT_A_LISTING, errorView, render, type View } from "./view";
@@ -12,15 +12,17 @@ const ERRORS: readonly ExtensionError[] = ["signed_out", "not_a_listing", "bad_r
 async function check(): Promise<View> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const parsed = parseListingUrl(tab?.url ?? "");
-  // Off a supported listing, the page isn't read at all.
+  // Off a listing, the page isn't read at all.
   if (tab?.id === undefined || !parsed.ok) return NOT_A_LISTING;
-  document.getElementById("site")!.textContent = marketplaceLabel(parsed.marketplace);
+  document.getElementById("site")!.textContent = marketplaceLabel(parsed.marketplace, parsed.site);
 
   const fail = (error: ExtensionError) => errorView(error, parsed.canonicalUrl);
+  const shopOnly = parsed.marketplace === "other";
   const [reading] = await chrome.scripting
-    .executeScript({ target: { tabId: tab.id }, func: readPage, args: [[...PAGE_META_KEYS], PAGE_TEXT_MAX] })
+    .executeScript({ target: { tabId: tab.id }, func: readPage, args: [[...PAGE_META_KEYS], PAGE_TEXT_MAX, PAGE_DATA_MAX, shopOnly] })
     .catch(() => []);
-  if (!reading?.result) return fail("bad_request");
+  if (!reading) return fail("bad_request");
+  if (!reading.result) return shopOnly ? NOT_A_LISTING : fail("bad_request");
 
   let response: Response;
   try {

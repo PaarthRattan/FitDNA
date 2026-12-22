@@ -5,9 +5,8 @@ import { Button, Card, CardSub, CardTitle, CardTitleBar, Eyebrow } from "@/compo
 import { loadAlertListings } from "@/lib/db/listings";
 import { PRICE_ALERT_CAP, PRICE_HISTORY_DAYS } from "@/lib/listings/constants";
 import { formatPrice } from "@/lib/listings/labels";
-import { priceCheckEnabled } from "@/lib/listings/price-check";
 import { alertState, type AlertState } from "@/lib/listings/prices";
-import { marketplaceLabel } from "@/lib/listings/url";
+import { scheduledScrapingEnabled } from "@/lib/scheduler/config";
 import { restartAlert, stopAlert } from "./actions";
 import { formatDay } from "./labels";
 
@@ -26,7 +25,7 @@ type Watched = Awaited<ReturnType<typeof loadAlertListings>>[number];
 function message(l: Watched, state: AlertState): string {
   const { alert } = l;
   const start = formatPrice(alert.startPrice, alert.currency);
-  if (state === "gone") return "The marketplace says this listing no longer exists. It may have sold.";
+  if (state === "gone") return "The site says this listing no longer exists. It may have sold.";
   if (state === "hit") return `Now ${formatPrice(l.price, l.currency)}. It was ${start} when you started watching.`;
   if (state === "ended") return `${PRICE_HISTORY_DAYS} days are up, so we've stopped checking it. Restart to keep watching.`;
   return alert.targetPrice !== null
@@ -46,16 +45,16 @@ export default async function AlertsPage() {
       <TopBanner title="Price alerts" callout={hits > 0 ? `${hits} price drop${hits === 1 ? "" : "s"}` : undefined} />
       <Eyebrow tint="peach">Price alerts</Eyebrow>
       <main className="p-5 flex-1 flex flex-col gap-4">
-        {!priceCheckEnabled() && (
+        {!scheduledScrapingEnabled() && (
           <p className="border border-ink bg-tint-sky px-3 py-2 font-body text-sm max-w-2xl">
-            Daily price checks are switched off on this server, so a price only updates when you import the listing again.
+            Price checks are switched off on this server, so a price only updates when you import the listing again.
           </p>
         )}
         {watched.length === 0 ? (
           <div className="border border-ink p-5 font-body text-sm max-w-xl flex flex-col gap-3">
             <p>
-              Nothing watched yet. Open one of your listings and set a price alert; when it gets cheaper, it shows here and on
-              your wardrobe.
+              Nothing watched yet. Open one of your listings and set a price alert; when it gets cheaper, it shows here, on
+              your wardrobe and on Recommended.
             </p>
             <div className="flex gap-2 flex-wrap">
               <Button href="/search">Your listings</Button>
@@ -68,7 +67,7 @@ export default async function AlertsPage() {
           watched.map((l) => (
             <Card key={l.id} className="max-w-2xl">
               <CardTitleBar>
-                <CardTitle>{marketplaceLabel(l.marketplace).toUpperCase()}</CardTitle>
+                <CardTitle>{l.siteLabel.toUpperCase()}</CardTitle>
                 <CardSub>
                   <Link href={`/search/${l.id}`}>{l.effective.title ?? "Untitled listing"}</Link>
                 </CardSub>
@@ -91,7 +90,7 @@ export default async function AlertsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center border border-ink bg-ink text-canvas font-ui font-bold uppercase text-[11px] leading-none px-2.5 py-1.5 no-underline hover:bg-primary hover:text-canvas"
                     >
-                      Open on {marketplaceLabel(l.marketplace)} ↗
+                      Open on {l.siteLabel} ↗
                     </a>
                   )}
                   {(l.state === "hit" || l.state === "ended") && l.price !== null && (
@@ -114,8 +113,8 @@ export default async function AlertsPage() {
           ))
         )}
         <p className="font-body text-xs text-[#333] max-w-2xl">
-          Up to {PRICE_ALERT_CAP} listings at once, checked about once a day for {PRICE_HISTORY_DAYS} days. Alerts show here and on
-          your wardrobe; we don&apos;t send emails yet.
+          Up to {PRICE_ALERT_CAP} listings at once, checked about once a day for {PRICE_HISTORY_DAYS} days. Alerts show here, on
+          your wardrobe and on Recommended; we don&apos;t send emails yet.
         </p>
       </main>
       <FooterNav />

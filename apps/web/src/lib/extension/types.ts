@@ -8,6 +8,8 @@ import type { FitZone } from "@/lib/fit-zones";
 export const PAGE_META_KEYS = [
   "og:title",
   "og:url",
+  "og:type",
+  "og:site_name",
   "og:description",
   "description",
   "product:price:amount",
@@ -20,6 +22,8 @@ export const PAGE_META_KEYS = [
 /** Page text sent at most. Listing details are near the top. */
 export const PAGE_TEXT_MAX = 60_000;
 export const PAGE_META_MAX = 5_000;
+/** Product data sent at most: every size's stock can take a few tens of kilobytes. */
+export const PAGE_DATA_MAX = 150_000;
 
 export interface PageReading {
   /** The address of the page, as the browser has it. */
@@ -28,6 +32,8 @@ export interface PageReading {
   title: string;
   meta: Partial<Record<(typeof PAGE_META_KEYS)[number], string>>;
   text: string;
+  /** The page's own product data, as HTML: its JSON-LD product and its size picker. For shops' stock per size. */
+  data: string;
 }
 
 export interface ExtensionFit {
@@ -46,7 +52,7 @@ export interface ExtensionFit {
     parts: Array<{ label: string; zoneLabel: string | null; note: string }>;
   } | null;
   gap: string | null;
-  /** From the listing's size chart, when it has been imported and has one. */
+  /** From the listing's size chart, when it has been imported and has one, or a shop's sizes. */
   bestSize: string | null;
   chips: string[];
   /** The user has already imported it, so their corrections are used. */

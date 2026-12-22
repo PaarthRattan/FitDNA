@@ -17,8 +17,10 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: "WARDROBE", href: "/" },
   { label: "FIT PASSPORT", href: "/passport" },
+  { label: "RECOMMENDED", href: "/recommended" },
   { label: "SEARCH", href: "/search" },
   { label: "SAVED", href: "/saved" },
+  { label: "SAVED SEARCHES", href: "/searches" },
   { label: "PRICE ALERTS", href: "/alerts" },
   { label: "FEEDBACK", href: "/feedback" },
   { label: "EXTENSION", href: "/extension" },

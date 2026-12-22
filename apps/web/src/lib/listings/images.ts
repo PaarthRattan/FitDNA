@@ -1,4 +1,4 @@
-import type { Marketplace } from "./url";
+import type { KnownMarketplace, Marketplace } from "./url";
 
 /**
  * Which of a page's images are the listing's own photos, and whether a URL may be
@@ -6,17 +6,21 @@ import type { Marketplace } from "./url";
  *
  * Image URLs come from scraped pages, so they're untrusted: the server only ever
  * fetches https URLs on the marketplace's own image hosts (an allowlist, never a
- * blocklist), which rules out requests to internal addresses.
+ * blocklist), which rules out requests to internal addresses. Other shops (`other`)
+ * have no allowed hosts, so their photos are never fetched or read.
  */
 
-/** Each marketplace's image hosts. Matched against the whole hostname. */
-export const IMAGE_HOSTS: Record<Marketplace, RegExp> = {
+/** Each known marketplace's image hosts. Matched against the whole hostname. */
+export const IMAGE_HOSTS: Record<KnownMarketplace, RegExp> = {
   ebay: /^(?:[a-z0-9-]+\.)*ebayimg\.com$/,
   grailed: /^(?:[a-z0-9-]+\.)*grailed\.com$/,
   poshmark: /^(?:di2ponv0v5otw\.cloudfront\.net|(?:[a-z0-9-]+\.)*poshmark\.(?:com|ca))$/,
   mercari: /^(?:[a-z0-9-]+\.)*(?:mercdn\.net|mercari\.com)$/,
   depop: /^(?:[a-z0-9-]+\.)*depop\.com$/,
   vinted: /^(?:[a-z0-9-]+\.)*vinted\.net$/,
+  ssense: /^img\.ssensemedia\.com$/,
+  // A Shopify store that serves its own product photos from /cdn/shop/files/.
+  end: /^(?:www\.)?endclothing\.com$/,
 };
 
 /** Site furniture rather than photos of the item. */
@@ -32,7 +36,8 @@ function listingToken(marketplace: Marketplace, canonicalUrl: string): string | 
 export function isAllowedImageUrl(marketplace: Marketplace, raw: string): boolean {
   try {
     const url = new URL(raw);
-    return url.protocol === "https:" && !url.username && !url.password && !url.port && IMAGE_HOSTS[marketplace].test(url.hostname);
+    const hosts = marketplace === "other" ? null : IMAGE_HOSTS[marketplace];
+    return hosts !== null && url.protocol === "https:" && !url.username && !url.password && !url.port && hosts.test(url.hostname);
   } catch {
     return false;
   }

@@ -59,6 +59,7 @@ export async function startImport(_prev: FormState, formData: FormData): Promise
     .from("listing_imports")
     .select("id", { count: "exact", head: true })
     .eq("user_id", user.id)
+    .eq("origin", "paste")
     .gte("created_at", new Date(Date.now() - DAY_MS).toISOString());
   if (recent.error) return { errors: { form: START_FAILED }, values };
   if ((recent.count ?? 0) >= IMPORT_DAILY_CAP) {
@@ -70,7 +71,10 @@ export async function startImport(_prev: FormState, formData: FormData): Promise
 
   const created = await admin
     .from("listings")
-    .upsert({ marketplace: parsed.marketplace, canonical_url: parsed.canonicalUrl }, { onConflict: "canonical_url", ignoreDuplicates: true });
+    .upsert(
+      { marketplace: parsed.marketplace, canonical_url: parsed.canonicalUrl, site: parsed.site ?? null },
+      { onConflict: "canonical_url", ignoreDuplicates: true },
+    );
   const listing = created.error
     ? created
     : await admin.from("listings").select("id").eq("canonical_url", parsed.canonicalUrl).single();
@@ -156,12 +160,27 @@ async function visibleListing(formData: FormData) {
 }
 
 export async function saveListing(formData: FormData) {
-  const { id, user, supabase } = await visibleListing(formData);
+  const { id, user, supabase, listing } = await visibleListing(formData);
+  // A shop's product is watched for a restock in the size likely to be the user's,
+  // worked out here, in their own request; the scheduler only checks that size's stock.
+  const watch = listing.summary.retail?.recommendation?.label ?? null;
   const { error } = await supabase
     .from("saved_listings")
-    .upsert({ user_id: user.id, listing_id: id }, { onConflict: "user_id,listing_id", ignoreDuplicates: true });
+    .upsert({ user_id: user.id, listing_id: id, watch_size: watch }, { onConflict: "user_id,listing_id", ignoreDuplicates: true });
   if (error) fail("save the listing", error);
   redirect(`/search/${id}?saved=listing`);
+}
+
+/** Choose which size of a saved shop product to watch for a restock, or stop watching. */
+export async function watchSize(formData: FormData) {
+  const { id, user, supabase, listing } = await visibleListing(formData);
+  const size = String(formData.get("size") ?? "");
+  const sizes = listing.summary.retail?.sizes.map((s) => s.label) ?? [];
+  const value = size && sizes.includes(size) ? size : null;
+  if (size && !value) redirect("/saved");
+  const { error } = await supabase.from("saved_listings").update({ watch_size: value }).eq("user_id", user.id).eq("listing_id", id);
+  if (error) fail("change the size you're watching", error);
+  redirect("/saved?watch=updated");
 }
 
 export async function unsaveListing(formData: FormData) {
@@ -189,6 +208,7 @@ export async function markBought(formData: FormData) {
       user_id: user.id,
       listing_id: id,
       marketplace: summary.marketplace,
+      site: summary.marketplace === "other" ? summary.siteLabel : null,
       listing_title: summary.effective.title,
       listing_url: summary.url,
       category,
